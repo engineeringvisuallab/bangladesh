@@ -410,7 +410,11 @@ export class WorldManager {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setAttribute('aGround', new THREE.BufferAttribute(gnd, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    geo.boundingBox = new THREE.Box3(new THREE.Vector3(0, -30, 0), new THREE.Vector3(S, 60, S));
+    // bounding box from the REAL heights (hills are 700+ m high: a fixed -30..60 m box made the camera cull the whole chunk when it looked sideways)
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 1; i < pos.length; i += 3) { const y = pos[i]; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    if (!(minY <= maxY)) { minY = -30; maxY = 60; }
+    geo.boundingBox = new THREE.Box3(new THREE.Vector3(0, minY - 1, 0), new THREE.Vector3(S, maxY + 1, S));
     geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
 
     const group = new THREE.Group();

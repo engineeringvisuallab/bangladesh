@@ -1,8 +1,75 @@
 # BANGLADESH - project steps and handoff (READ THIS FIRST)
 
-Version v0.2 (full package: runnable game + complete EVCity source + data folders).
+Version v0.3 (Step 1 terrain done; full package: runnable game + complete EVCity source + data folders).
 
 If you are an AI continuing this project from only this zip: read this file, then `README.md`, then `docs/MASTER_PROMPT_SUMMARY.md`, then do the first step below that is not marked DONE. Update this file at the end of every step (mark DONE, note what changed, list new limitations). Keep every resource inside this zip.
+
+
+# ===== USER PLAN HANDOFF (latest, v0.3) - READ THIS BLOCK FIRST =====
+Anyone (human or AI) can continue from here. After every step: update this block (status table + "Done log"), then deliver the zip.
+
+## 1. The user's request (his words, Banglish)
+Game e apatoto sob jaiga faka, only ghaspala ar kisu pahari alaka (Bangladesh er jekhane ache) ar nodi. Apatoto flat road, gari, ar EVCity game er sob component Bangladesh game e ane. **Final game e EVCity er kono file / naam / folder thakbe na** (standalone Bangladesh game). Apatoto Khulna te sob facility AI nijer design moto boshabe. Shesh e full game run kore check.
+
+## 2. How to work with this user (rules)
+- Reply in **Banglish**, short. Say what you do before you do it. **One step at a time; STOP and wait for his "OK"** before the next step.
+- **Every step delivers a zip.** Name = version: `Bangladesh_<Step>_v0_N.zip` (e.g. `Bangladesh_Step1_v0_3.zip`). Step zips contain **only changed / new files** (same folder paths as the repo, so he can copy them over). The final delivery (Step 5) is the full game zip.
+- The AI cannot open a browser here: say so, run `npm run typecheck`, `npm run build`, `npm run test:stream`, and ask him for a screenshot / F12 Console text if something looks wrong. He tests in the browser and answers "OK".
+- Do not invent geography: where data is missing say so and use a clearly marked approximation (hills are approximate today).
+- Keep all player-facing text English (`game/src/i18n/en.ts`), docs for him in Banglish.
+
+## 3. Run, test, deploy
+- Local: `cd game && npm install && npm run dev` (Node >= 20) -> http://localhost:5173
+- Checks: `npm run typecheck`, `npm run build`, `npm run test:stream` (headless streaming + terrain + sea + hills + playable-wall test; reads `game/public/data/*.png`).
+- Deploy: **GitHub Actions** (`.github/workflows/deploy.yml`, same as EVCity: push to `main` -> build -> Pages; Settings -> Pages -> Source = "GitHub Actions"). The workflow finds the game in the repo root or in `game/`. Vite `base: './'` so any repo name works. Do NOT hand him a dist folder to upload to the root.
+- Optional local launcher (no npm): a built `dist` + a tiny Node server (`Bangladesh_Play_v0_3.zip`, `START_GAME.bat`). Opening index.html by double-click does not work (map files are fetched).
+
+## 4. Map data and coordinates (Step 1 result)
+- Inputs (user supplied, keep outside the repo or in `data/shapefile/`): `BD_Map` (Division_Boundary, International_Boundary, Major_River; UTM 46N) and `KWASA_LANDBASE` (`ROW`, 33 right-of-way polygons, Khulna, UTM 45N, ~10 km x 15 km). No elevation data yet.
+- Game coordinates: x east, z south (m). **Origin (0, 0) = centre of the Khulna ROW layer** = UTM 46N 145087.8 E / 2529535.4 N (about 22.836 N, 89.542 E). The game starts there.
+- Rasters (250 m cell, north-up) are made by `python3 tools/preprocess/make_bd_terrain.py <BD_Map> <KWASA> game/public/data` (needs pyshp, pyproj, shapely, scipy, numpy, pillow). It writes `bd_a.png` (R land, G river, B playable distance), `bd_b.png` (R hill height /5 m, G coast distance /100 m, B foreign land), `bd_meta.json`, `khulna_row.json` (move it to `data/khulna_row_game_m.json`, it is 2.8 MB: not for `public/`), `bd_preview.png` (move to `data/`).
+- Runtime: `game/src/terrain/BdMap.ts` (bilinear lookups), `BdMapLoader.ts` (browser fetch), `BdTerrain.ts` (plain + hills + rivers + sea; constants in `Config.terrain`), `world/WorldGrid.ts` (`insidePlayable`, `playableOvershoot` use the map: wall at the border, 12 km of sea allowed), `Engine.create` loads the map before the world.
+- Terrain rules now: plain height 3.2 m at Khulna rising 0.085 m/km north (min 1.2, max 60); sea level 0, seabed slopes 0.0035; rivers carved (bank 1 m + 5 m) with water level min(0.55 x plain, 0.0003 x distance from coast); foreign land = plain ground, outside the wall; hills = approximate zones (Chattogram / Cox's Bazar / CHT up to ~850 m, Sylhet border 160 m, Sylhet tilas 45 m, Chittagong city hills 70 m), generated with noise, NOT surveyed.
+
+## 5. Status table
+| Step | What | Status |
+|---|---|---|
+| 0 | Look at the 3 zips, report | DONE |
+| 1 | Terrain: empty land, grass, approximate hills, Major_River, sea, border wall, test road/river/lakes removed | DONE (user confirmed it runs in the browser) |
+| 2 | Flat road + cars | TODO |
+| 3 | Move all EVCity components into Bangladesh, rename, no EVCity left | TODO |
+| 4 | Khulna facilities (AI design, from the ROW layer) | TODO |
+| 5 | Full run, fix errors, final full zip | TODO |
+
+## 6. Step 2 - flat road + cars (micro-steps, zip after each)
+- 2a: ONE straight flat road through Khulna (start with ~2 km, x/z in `Config.roads`), terrain flattened under it (shoulders blend like the old test road). The old code is in the ORIGINAL `Bangladesh_full_v0_2.zip`: `game/src/world/WorldManager.ts` `buildTestRoad()` and `BdTerrain.roadWeight()/roadDash()`; both were deleted in Step 1. Put the new code in `game/src/roads/` (road list -> weight function -> ribbon mesh per chunk, LOD <= 2), keep `BdTerrain.surfaceAt()` (0 ground, 1 asphalt, 2 gravel; `vehicles/Vehicle.ts` reads it) and `roadWeight()` as the two hooks.
+- 2b: a small flat road grid (a few crossings, lane dashes), still hand-written data, no junction art.
+- 2c: cars: `Engine.parkStartFleet()` already parks sedan, jeep, auto, rickshaw, bus at START.x + 36 (F to enter, N to call). Check they drive and stay on the flat road, brake, steer, no falling through terrain; check driving into a river / the sea does not crash (`vehicles/CarWater.ts`).
+- Acceptance: `test:stream` passes with a new road-flatness check, user drives a car in the browser.
+
+## 7. Step 3 - EVCity components -> Bangladesh (rename everything)
+- Source = `evcity-full/src/` (967 src files). Port order and method: `MODULE_INVENTORY.md` (groups 1-9). Folder sizes: engineering 267, roads 114, buildings 60, evlab 53, interchange 30, ui 26, traffic 23, vegetation 20, mall 20, vehicles 19, trains 19, terrain 18, i18n 17, rail 15, water 14, farm 14, combat 14, airplane 13, ships 12, signs 11, power 11, people 11, missions 11, export 10, airport 9, agro 9 ... (rain / weather, car water, base vehicles are ALREADY in `game/`).
+- One group per micro-step, zip each. Each ported module: copy -> English texts into `i18n/en.ts` -> **replace fixed EVCity coordinates with Bangladesh placement (Khulna first)** -> add to `core/Engine.ts` -> typecheck + test + build.
+- Add `Config.animations.enabled` (default false) at the first port for traffic / people / trains / planes / ships / site machinery (code in, animation off, as the user decided earlier).
+- Because the map is 450 x 650 km, a site is placed near Khulna (x, z within ~15 km of (0, 0)) unless the user gives real coordinates. Keep every site placement in one `Config` list so it can be moved.
+- **EVCity names still inside `game/` (rename in the first step that touches them):** `core/BootTimer.ts` (log text, localStorage key `evcityBoot`), `core/Engine.ts` comment, `vehicles/EVCityLogo.ts` (file name -> `BrandLogo.ts`, update the import in `VehicleModel.ts`), `vehicles/Cockpit.ts` (text 'EVCity'), `VehicleSpec.ts` and `VehicleModel.ts` (comments + labels: "EVCity Volt GT / Volt R / EVHypar / SUPRIM", logo marks, 'EVCity Suprim' label), `VehicleManager.ts` comment. Pick one Bangladesh brand word and use it everywhere; ask the user once if unsure.
+- Done check for Step 3: `grep -ril evcity game/ ` is empty (also manifest, index.html, docs, localStorage keys, file names), and the final zip has no `evcity-full/` and no `reference/evcity/` folders. Keep those two folders in the working repo only while porting.
+
+## 8. Step 4 - Khulna facilities
+- Layout seed: `data/khulna_row_game_m.json` (33 ROW polygons in game metres around (0, 0): lot / right-of-way outlines). Use them for roads, plots and the water-supply / sewerage style facilities (KWASA = Khulna Water Supply and Sewerage Authority).
+- Claude designs the facilities itself (roads, buildings, port / facility pieces from the Step 3 catalogue), marks them as generated, keeps all positions in one Config list. Show the user a plan image / list first, then build in micro-steps, zip each.
+
+## 9. Step 5 - full run + final zip
+- `npm ci`, `npm run typecheck`, `npm run build`, `npm run test:stream`, start the dev server headless if possible, then ask the user for the browser result. Fix errors. Final full zip `Bangladesh_v0_N.zip` (no EVCity files). Update README, this file, and the GitHub Actions note.
+
+## 10. Known limitations (after Step 1)
+- Hills approximate (no DEM); only Major_River water (small rivers missing); far horizon is one flat plane (green inland, blue over sea): a horizon sea like `reference/evcity/src/water/HorizonSea.ts` is the fix; chunk water uses one level per chunk (river mouths may be off by ~0.3 m); map rasters use ~45 MB RAM in the browser (heavy on phones); no buildings, trees, grass blades or roads yet (Step 2+ / MODULE_INVENTORY groups 1, 4, 5).
+
+## 11. Done log
+- v0.3 Step 0: three zips inspected (report in `Bangladesh_Step0_v0_3.zip`).
+- v0.3 Step 1: terrain from the shapefiles (`Bangladesh_Step1_v0_3.zip`), GitHub Actions deploy (`Bangladesh_Action_v0_3.zip`), run-ready packages, this handoff.
+
+# ===== end of USER PLAN HANDOFF =====
 
 ## What this is
 A Three.js + Rapier open-world driving / exploration game called **Bangladesh** (title screen "Welcome to Bangladesh", all text English). It was carved out of the EVCity game (a Bangla engineering city game): only the general game core was kept. The long-term goal is one connected, geographically accurate Bangladesh built from real shapefile + elevation data, streamed in 500 m chunks.

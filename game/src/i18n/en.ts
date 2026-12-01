@@ -35,7 +35,7 @@ export const txt = {
     firstPersonOn: 'First-person view - press P again to see from outside',
     firstPersonSwim: 'You are in the water - first person is off; get out and press P to use it again',
   },
-  minimap: { north: 'N', hint: 'F4: minimap on / off' },
+  minimap: { north: 'N', hint: 'F4: minimap on / off, U: minimap zoom', zoom: ['Minimap: close', 'Minimap: medium', 'Minimap: wide', 'Minimap: whole country'] as readonly string[] },
   coords: { x: 'X', y: 'Y', z: 'Z', division: 'Division', district: 'District', thana: 'Thana', union: 'Union', road: 'Road', sea: 'Bay of Bengal', foreign: 'Outside Bangladesh', country: 'Bangladesh', hint: 'F2: coordinates on / off' },
   debug: {
     fps: 'FPS', physicsSteps: 'Physics steps', position: 'Position', originOffset: 'Origin offset', chunk: 'Chunk', chunksLoaded: 'Chunks loaded', pending: 'Pending',

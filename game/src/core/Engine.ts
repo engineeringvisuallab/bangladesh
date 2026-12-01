@@ -253,6 +253,7 @@ export class Engine {
     this.debug = new DebugPanel(container);
     this.coordHud = new CoordHud(container);
     this.miniMap = new MiniMap(container);
+    this.miniMap.setZoom(this.hudSettings.values.mapZoom);
     this.settingsMenu = new SettingsMenu(
       container,
       {
@@ -398,6 +399,12 @@ export class Engine {
     if (this.input.wasPressed('F3')) this.debug.toggle();
     if (this.input.wasPressed('F2')) this.coordHud.toggle();
     if (this.input.wasPressed('F4')) this.miniMap.toggle();
+    if (this.input.wasPressed('KeyU')) { // minimap zoom: close / medium / wide / whole country
+      const z = this.miniMap.cycleZoom();
+      this.hudSettings.set('mapZoom', z);
+      if (!this.miniMap.isVisible) this.miniMap.setVisible(true);
+      this.toast.show(txt.minimap.zoom[z], 1800);
+    }
     if (this.input.wasPressed('KeyM')) this.setMuted(!this.voice.isMuted);
     if (this.input.wasPressed('Tab')) this.settingsMenu.toggle();
     if (this.input.wasPressed('Backquote')) this.cycleRenderQuality();

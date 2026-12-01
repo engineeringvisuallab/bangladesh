@@ -14,6 +14,7 @@ import { maxAltitude } from './MapLimit';
 import { GrassAssets, GrassManager, GrassTileSource, TreeAssets, TreeChunkBuilder, TreePlacer, windGust } from '../vegetation';
 import { Q } from '../core/Quality';
 import { getBdRoadLines } from '../roads/RoadLines';
+import { RoadLabels } from '../roads/RoadLabels';
 
 /** Live numbers for the optional debug overlay (F3). */
 export interface WorldStats {
@@ -78,6 +79,9 @@ export class WorldManager {
   private treeAssets: TreeAssets | null = null;
   private treeBuilder: TreeChunkBuilder | null = null;
   private treePlacer: TreePlacer | null = null;
+  /** Name labels of the road centre lines (key 3); null without road lines. */
+  private roadLabels: RoadLabels | null = null;
+  private roadLinesOn = Config.roadLines.startOn;
   private builtTotal = 0;
   private disposedTotal = 0;
   private unloadingNow = 0;
@@ -113,12 +117,29 @@ export class WorldManager {
       this.grass = new GrassManager(this.root, this.grassSource, this.grassAssets);
     }
 
+    this.lineMat.visible = this.roadLinesOn;
+    const rl0 = getBdRoadLines();
+    if (rl0 && GroundMaterial.available) {
+      const L = Config.roadLines;
+      this.roadLabels = new RoadLabels(this.root, rl0, (x, z) => this.terrain.heightAt(x, z), { spacing: L.labelSpacing, max: L.labelMax, showDist: L.labelDist, lift: L.labelLift });
+      if (this.roadLinesOn) this.roadLabels.setVisible(true);
+    }
+
     if (Config.vegetation.trees.enabled && GroundMaterial.available) { // needs a browser (canvas textures)
       this.treeAssets = new TreeAssets();
       this.treeBuilder = new TreeChunkBuilder(this.treeAssets);
       this.treePlacer = new TreePlacer(this.terrain, Config.world.seed);
       this.treePlacer.mul = Q.treeMul;
     }
+  }
+
+  /** Key 3: show / hide the real road centre lines and their class labels. Returns the new state, or null when there is no road data. */
+  toggleRoadLines(): boolean | null {
+    if (!getBdRoadLines()) return null;
+    this.roadLinesOn = !this.roadLinesOn;
+    this.lineMat.visible = this.roadLinesOn;
+    this.roadLabels?.setVisible(this.roadLinesOn);
+    return this.roadLinesOn;
   }
 
   /** Call every frame, after the camera moved. */
@@ -163,6 +184,7 @@ export class WorldManager {
     this.stream(dt);
     this.terrainPhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
 
+    this.roadLabels?.update(dt, this.playerWorld.x, this.playerWorld.z);
     if (this.grass && this.grassAssets && this.grassSource) {
       windGust.update(time);
       this.grassAssets.update(time);
@@ -405,7 +427,7 @@ export class WorldManager {
 
     const rl = getBdRoadLines(); // real road centre lines (Step 2d), every LOD
     if (rl) {
-      const lg = rl.buildChunk(ox, oz, S, (x, z) => T.heightAt(x, z));
+      const lg = rl.buildChunk(ox, oz, S, (x, z) => T.heightAt(x, z), Config.roadLines.lodLift[lod] ?? 0);
       if (lg) { group.add(new THREE.Mesh(lg, this.lineMat)); geos.push(lg); }
     }
 
@@ -472,6 +494,7 @@ export class WorldManager {
 
   dispose(): void {
     for (const key of [...this.chunks.keys()]) this.unload(key);
+    this.roadLabels?.dispose();
     this.grass?.dispose();
     this.treeAssets?.dispose();
     this.grassSource?.dispose();

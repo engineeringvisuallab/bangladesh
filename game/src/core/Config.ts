@@ -140,7 +140,13 @@ export const Config = {
     },
   },
   /** REAL ROAD CENTRE LINES (Step 2d, from the BGD_roads shapefile): a thin ribbon on the ground, no road surface. `trails` = also draw the 350 'Trail' lines. */
-  roadLines: { enabled: true, width: 3, lift: 0.25, step: 15, trails: false },
+  roadLines: {
+    enabled: true, width: 3, lift: 0.25, step: 15, trails: false,
+    /** Key 3 shows / hides the lines and their class labels; they start HIDDEN. Lift added per LOD (m): the coarse terrain of far chunks can be above the exact height. */
+    startOn: false, lodLift: [0, 0.4, 1.5, 4] as number[],
+    /** Labels: one every `labelSpacing` m along a line (at most `labelMax` in all), drawn within `labelDist` m, `labelLift` m above the ground. */
+    labelSpacing: 1500, labelMax: 6000, labelDist: 4000, labelLift: 9,
+  },
   /** FLAT ROADS (Step 2): the list is hand-written test data; the road surface sits `lift` m above the plain. Roads must stay out of water. */
   roads: {
     lift: 0.35,

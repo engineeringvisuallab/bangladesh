@@ -11,7 +11,7 @@ export interface RoadLineFile { classes: string[]; lines: { c: number; m: number
 interface Seg { ax: number; az: number; bx: number; bz: number; len: number; c: number; minX: number; maxX: number; minZ: number; maxZ: number }
 
 /** Class colours: primary red, secondary yellow, other road white, trail grey. */
-const COLOURS: [number, number, number][] = [[1, 0.23, 0.19], [1, 0.84, 0.04], [0.95, 0.95, 0.95], [0.6, 0.63, 0.66]];
+export const COLOURS: [number, number, number][] = [[1, 0.23, 0.19], [1, 0.84, 0.04], [0.95, 0.95, 0.95], [0.6, 0.63, 0.66]];
 
 export interface RoadLineOptions { width: number; lift: number; step: number; trails: boolean }
 
@@ -47,10 +47,31 @@ export class RoadLines {
     return cls < 0 ? null : { cls, name: this.classes[cls] ?? 'Road', dist: best };
   }
 
+  /** Points for the name labels: one at the start of every line and then one every `spacing` m along it (at most `max` points; the longest lines first are NOT favoured: all lines get their start point). */
+  labelPoints(spacing: number, max: number): { x: number; z: number; cls: number; name: string }[] {
+    const out: { x: number; z: number; cls: number; name: string }[] = [];
+    let acc = Infinity, last = -1, lx = 0, lz = 0;
+    for (const s of this.segs) {
+      if (Math.abs(s.ax - lx) > 0.5 || Math.abs(s.az - lz) > 0.5 || s.c !== last) acc = Infinity; // a new line starts here
+      let t = 0;
+      if (acc === Infinity) { out.push({ x: s.ax, z: s.az, cls: s.c, name: this.classes[s.c] ?? 'Road' }); acc = 0; }
+      acc += s.len;
+      while (acc >= spacing) { // a label inside this segment
+        t = Math.max(0, Math.min(s.len, s.len - (acc - spacing)));
+        out.push({ x: s.ax + (s.bx - s.ax) * (t / s.len), z: s.az + (s.bz - s.az) * (t / s.len), cls: s.c, name: this.classes[s.c] ?? 'Road' });
+        acc -= spacing;
+      }
+      last = s.c; lx = s.bx; lz = s.bz;
+    }
+    if (out.length <= max) return out;
+    const k = out.length / max; // too many: keep an even share
+    return Array.from({ length: max }, (_, i) => out[Math.floor(i * k)]);
+  }
+
   /** Ribbon geometry of one chunk (a piece belongs to the chunk that holds its start), or null when no line starts in it. `ox`, `oz` = chunk origin. */
-  buildChunk(ox: number, oz: number, S: number, heightAt: (x: number, z: number) => number): THREE.BufferGeometry | null {
+  buildChunk(ox: number, oz: number, S: number, heightAt: (x: number, z: number) => number, extraLift = 0): THREE.BufferGeometry | null {
     const pos: number[] = [], col: number[] = [], idx: number[] = [];
-    const hw = this.opt.width / 2, lift = this.opt.lift, step = this.opt.step;
+    const hw = this.opt.width / 2, lift = this.opt.lift + extraLift, step = this.opt.step;
     for (const s of this.segs) {
       if (s.maxX < ox - hw || s.minX > ox + S + hw || s.maxZ < oz - hw || s.minZ > oz + S + hw) continue;
       const dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len, nx = -dz, nz = dx;

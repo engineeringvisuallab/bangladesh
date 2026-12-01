@@ -330,6 +330,10 @@ export class Engine {
     if (this.input.wasPressed('F4')) this.miniMap.toggle();
     if (this.input.wasPressed('KeyM')) this.setMuted(!this.voice.isMuted);
     if (this.input.wasPressed('Tab')) this.settingsMenu.toggle();
+    if (this.input.wasPressed('Digit3') && !this.vehicleMenu.isOpen && !this.gotoPanel.isOpen) { // road centre lines + class labels
+      const on = this.world.toggleRoadLines();
+      this.toast.show(on === null ? 'No road data loaded.' : on ? 'Road centre lines ON (Primary red, Secondary yellow, other white). Labels show the road class: the shapefile has no road names or numbers.' : 'Road centre lines OFF', on ? 5200 : 2200);
+    }
     if (this.input.wasPressed('Digit0')) this.gotoPanel.toggle(); // touch menu button (a real 0 key is taken by the panel itself)
     if (this.input.wasPressed('Backslash')) {
       const order: TimeMode[] = ['cycle', 'night', 'day'];

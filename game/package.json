@@ -1,0 +1,36 @@
+{
+  "name": "bangladesh-open-world",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Bangladesh: a connected open-world driving and exploration game on Three.js + Rapier (real GIS data later; see PROJECT_STEPS.md).",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "game",
+    "three.js",
+    "rapier",
+    "bangladesh",
+    "open-world",
+    "gis"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test:stream": "tsx scripts/stream-test.ts"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@types/three": "^0.186.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4"
+  }
+}

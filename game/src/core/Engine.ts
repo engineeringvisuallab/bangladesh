@@ -1,0 +1,496 @@
+import * as THREE from 'three';
+import { bootMark } from './BootTimer';
+import { Q, DynamicResolution, SlowDeviceWatch, currentChoice } from './Quality';
+import { ShadowManager, SHADOW_NAMES } from './ShadowQuality';
+import { CameraController } from '../camera/CameraController';
+import { OrbitCamera } from '../camera/OrbitCamera';
+import { DriverCamera } from '../camera/DriverCamera';
+import { FirstPersonCamera } from '../camera/FirstPersonCamera';
+import { Player } from '../characters';
+import { WeatherSystem } from '../weather';
+import { VehicleHUD } from '../ui/VehicleHUD';
+import { VehicleMenu } from '../ui/VehicleMenu';
+import { type Vehicle, VehicleManager, NightLamps, CabinState, SPECS, SEDAN, JEEP, AUTO, RICKSHAW, BUS } from '../vehicles';
+import { VehicleModel } from '../vehicles/VehicleModel';
+import { PersonModel, ENGINEER_LOOK } from '../people';
+import { InputManager } from '../input/InputManager';
+import { VoiceManager } from '../audio/VoiceManager';
+import { Environment } from '../environment';
+import type { TimeMode } from '../environment/DayNight';
+import { Toast } from '../ui/Toast';
+import { SettingsMenu } from '../ui/SettingsMenu';
+import { HudSettings } from '../ui/HudSettings';
+import { PhysicsWorld } from '../physics/PhysicsWorld';
+import { DebugPanel } from '../ui/DebugPanel';
+import { ContextGuard } from './ContextGuard';
+import { bindVisibility } from './Lifecycle';
+import { HUD } from '../ui/HUD';
+import { Subtitles } from '../ui/Subtitles';
+import { WorldManager } from '../world/WorldManager';
+import { Config } from './Config';
+import { EventBus, type Bus, type EngineEvents } from './EventBus';
+import { GameLoop } from './GameLoop';
+import { Time } from './Time';
+import { LOAD_DISTANCE } from '../world/LOD';
+import { txt } from '../i18n';
+
+export interface EnginePrep {
+  bus: Bus;
+  ready: Promise<[PhysicsWorld]>;
+}
+
+/** Where the player starts in the test area: beside the test highway, looking south along it. */
+const START = { x: 232, z: 20 };
+
+const SUMMON_COOLDOWN_MS = 20_000;
+
+/**
+ * The Bangladesh game engine (slim version of the EVCity one): renderer, sky + day / night, weather, 500 m chunk streaming world,
+ * player on foot, vehicles, cameras, HUD, settings and the debug overlay. Everything country-specific (borders, roads, rivers, DEM)
+ * plugs into `WorldManager` / `BdTerrain` (see PROJECT_STEPS.md).
+ */
+export class Engine {
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  readonly renderer: THREE.WebGLRenderer;
+  readonly time = new Time();
+  readonly input: InputManager;
+  readonly world: WorldManager;
+  private environment: Environment;
+  private shadows: ShadowManager;
+  private weather: WeatherSystem;
+  private cameraController: CameraController;
+  private orbit: OrbitCamera;
+  private firstPerson: FirstPersonCamera;
+  private player: Player;
+  private vehicles: VehicleManager;
+  private vehicleMenu: VehicleMenu;
+  private voice: VoiceManager;
+  private hud: HUD;
+  private toast: Toast;
+  private settingsMenu: SettingsMenu;
+  private hudSettings = new HudSettings();
+  private debug: DebugPanel;
+  private loop: GameLoop;
+  private ctxGuard: ContextGuard;
+  private unbindVisibility: () => void;
+  private started = false;
+  private fpActive = false;
+  private shadowTick = 0;
+  private renderQuality = 0;
+  private readonly dynRes = new DynamicResolution(Q.fpsCap || 60, Q.minScale, () => this.applyRenderScale());
+  private slowWatch: SlowDeviceWatch | null = null;
+  private warmModels: { dispose(): void }[] = [];
+  private tmpA = new THREE.Vector3();
+  private tmpB = new THREE.Vector3();
+  private lastSummon = new Map<string, number>();
+
+  /** Starts the downloads that do not need the page (Rapier WASM). main.ts calls this as soon as the engine chunk has arrived. */
+  static prepare(): EnginePrep {
+    const bus = new EventBus<EngineEvents>();
+    const ready = Promise.all([PhysicsWorld.create(bus)]);
+    ready.catch(() => undefined);
+    return { bus, ready };
+  }
+
+  static async create(container: HTMLElement, prep: EnginePrep = Engine.prepare()): Promise<Engine> {
+    const [physics] = await prep.ready;
+    bootMark('physics ready');
+    return new Engine(container, prep.bus, physics);
+  }
+
+  private constructor(private container: HTMLElement, readonly bus: Bus, readonly physics: PhysicsWorld) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: Q.antialias, powerPreference: Q.powerPreference });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, Q.maxDpr));
+    this.renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(this.renderer.domElement);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+
+    this.environment = new Environment(this.scene);
+    this.shadows = new ShadowManager({
+      apply: (level, spec) => this.environment.applyShadow(level, spec),
+      notify: (text) => this.toast?.show(text, 4200),
+    });
+    if (currentChoice() === 'auto') {
+      this.slowWatch = new SlowDeviceWatch(Q.fpsCap || 60, (lower) => {
+        this.toast?.show(`This PC is slow - next start uses "${lower}" graphics`, 5000);
+      });
+    }
+
+    const c = Config.camera;
+    this.camera = new THREE.PerspectiveCamera(c.fov, container.clientWidth / container.clientHeight, c.near, c.far);
+    this.camera.position.set(0, 20, 0);
+    this.scene.add(this.camera);
+
+    this.input = new InputManager(this.renderer.domElement, bus);
+    this.cameraController = new CameraController(this.camera, this.input);
+    this.world = new WorldManager(this.scene, bus, physics, this.environment.skyUniforms);
+    this.hud = new HUD(container);
+    this.toast = new Toast(container);
+    bootMark('world');
+
+    // --- player (third person) ---
+    const T = this.world.terrain;
+    const spawn = new THREE.Vector3(START.x, T.heightAt(START.x, START.z) + Config.player.height / 2 + 0.1, START.z);
+    this.player = new Player(
+      {
+        physics, terrain: T, terrainPhysics: this.world.terrainPhysics, origin: this.world.origin, scene: this.scene, bus, input: this.input,
+        getCameraYaw: () => this.orbit.yaw,
+        hint: (text) => this.toast.show(text, 5200),
+        getCameraElevation: () => this.orbit.elevation,
+        isOxygenUnlimited: () => this.hudSettings.values.infiniteOxygen,
+      },
+      spawn,
+    );
+    this.orbit = new OrbitCamera(this.camera, this.input, this.player, physics, T, this.world.origin);
+    this.cameraController.setOrbit(this.orbit);
+    this.cameraController.useOrbit();
+    this.cameraController.setDriverCamera(new DriverCamera(this.camera, this.input, () => this.vehicles.driver));
+    this.firstPerson = new FirstPersonCamera(this.camera, this.input, this.player, physics, T, this.world.origin, this.orbit, this.camera.fov);
+    this.cameraController.setFirstPersonCamera(this.firstPerson);
+    this.orbit.yaw = Math.PI; // looking south along the highway (north = -z)
+    bootMark('player');
+
+    // --- vehicles ---
+    this.vehicles = new VehicleManager({
+      vehicle: { physics, terrain: T, origin: this.world.origin, scene: this.scene, bus },
+      terrainPhysics: this.world.terrainPhysics,
+      input: this.input,
+      player: this.player,
+      orbit: this.orbit,
+      hud: this.hud,
+      vehicleHud: new VehicleHUD(container),
+      toast: (text) => this.toast.show(text, 3200),
+      project: this.project,
+    });
+    this.parkStartFleet();
+    this.vehicleMenu = new VehicleMenu(
+      container,
+      [
+        { id: 'rickshaw', icon: '🚲' }, { id: 'auto', icon: '🛺' }, { id: 'sedan', icon: '🚗' }, { id: 'jeep', icon: '🚙' }, { id: 'bus', icon: '🚌' },
+        { id: 'pickup', icon: '🛻' }, { id: 'truck', icon: '🚚' }, { id: 'hypercar', icon: '🏎️' }, { id: 'evhypar', icon: '🚘' }, { id: 'evbike', icon: '🏍️' },
+      ].map((v) => ({ ...v, label: SPECS[v.id as keyof typeof SPECS].label })),
+      (id) => this.summonVehicle(id),
+      this.renderer.domElement,
+    );
+    bootMark('vehicles');
+
+    this.voice = new VoiceManager(new Subtitles(container));
+    this.weather = new WeatherSystem({
+      scene: this.scene,
+      environment: this.environment,
+      water: this.world.water,
+      dayLen: (Config.environment.dayNight.dayMinutes + Config.environment.dayNight.nightMinutes) * 60,
+      groundAt: (x, z) => this.world.terrain.heightAt(x, z),
+    });
+    this.debug = new DebugPanel(container);
+    this.settingsMenu = new SettingsMenu(
+      container,
+      {
+        getTimeMode: () => this.environment.timeMode,
+        setTimeMode: (m) => this.setTimeMode(m),
+        getMuted: () => this.voice.isMuted,
+        setMuted: (m) => this.setMuted(m),
+        getDebug: () => this.debug.isVisible,
+        setDebug: (on) => this.debug.setVisible(on),
+        getShadow: () => ({ choice: this.shadows.choice, level: this.shadows.level }),
+        setShadow: (c) => {
+          this.shadows.setChoice(c);
+          this.toast.show(`Shadows: ${c === 'auto' ? `auto (now ${SHADOW_NAMES[this.shadows.level]})` : SHADOW_NAMES[this.shadows.level]}`, 2600);
+        },
+      },
+      this.hudSettings,
+      this.renderer.domElement,
+    );
+    this.weather.configure({ mode: this.hudSettings.values.rainMode, level: this.hudSettings.values.rainLevel, quality: this.hudSettings.values.rainQuality });
+
+    window.addEventListener('resize', this.onResize);
+    this.loop = new GameLoop(this.time, this.fixedUpdate, this.render);
+    this.loop.maxFps = Q.fpsCap;
+    this.ctxGuard = new ContextGuard(this.renderer.domElement, container, () => this.loop.stop(), () => {
+      if (this.started && !document.hidden) this.loop.start();
+    });
+    this.unbindVisibility = bindVisibility(
+      () => this.loop.stop(),
+      () => { if (this.started && !this.ctxGuard.isLost) this.loop.start(); },
+    );
+    this.applyRenderScale();
+    bootMark('engine ready');
+  }
+
+  /** One parked, driverless copy of the main vehicles beside the start point: walk up and press F. */
+  private parkStartFleet(): void {
+    const fleet = [SEDAN, JEEP, AUTO, RICKSHAW, BUS];
+    fleet.forEach((spec, i) => {
+      const z = START.z - 12 + i * 11;
+      this.vehicles.summon(spec, 268, z, Math.PI);
+    });
+  }
+
+  /** Compile the vehicle / person shaders behind the splash screen. */
+  async warmUp(): Promise<void> {
+    const group = new THREE.Group();
+    for (const spec of [SEDAN, JEEP, AUTO, RICKSHAW, BUS]) {
+      const m = new VehicleModel(spec);
+      this.warmModels.push(m);
+      group.add(m.root);
+    }
+    group.add(new PersonModel(ENGINEER_LOOK).root);
+    this.scene.add(group);
+    try {
+      await this.renderer.compileAsync(this.scene, this.camera);
+      bootMark('shader warm-up');
+    } catch (e) {
+      console.warn('[Bangladesh] shader warm-up skipped:', e);
+    } finally {
+      this.scene.remove(group);
+    }
+  }
+
+  /** Resolves when the ground around the player is in (or after `timeoutMs`): the splash waits so the first picture is not empty. */
+  firstChunksReady(minChunks = 9, timeoutMs = 15000): Promise<void> {
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const poll = (): void => {
+        if (this.world.readyChunks >= minChunks || performance.now() - t0 > timeoutMs) resolve();
+        else window.setTimeout(poll, 150);
+      };
+      poll();
+    });
+  }
+
+  start(): void {
+    this.bus.emit('engine:ready', undefined);
+    this.started = true;
+    if (!document.hidden) this.loop.start();
+    const tierName = { low: 'Low', medium: 'Medium', high: 'High' }[Q.tier];
+    this.toast.show(`${txt.welcome}!  Graphics: ${tierName}${currentChoice() === 'auto' ? ' (auto)' : ''} - press Tab for settings, F3 for the debug overlay`, 5200);
+  }
+
+  /** 60 Hz: physics only. */
+  private fixedUpdate = (dt: number): void => {
+    this.player.fixedUpdate(dt);
+    this.vehicles.fixedUpdate(dt);
+    this.physics.step();
+    this.player.afterStep();
+    this.vehicles.afterStep();
+  };
+
+  /** Once per rendered frame. Order matters: input -> camera -> world streaming -> draw. */
+  private render = (dt: number, alpha: number): void => {
+    if (this.renderQuality === 0) {
+      this.shadows.sample(dt, Q.fpsCap || 60);
+      if (this.shadows.atFloor) this.dynRes.sample(dt);
+      this.slowWatch?.sample(dt, this.shadows.level === 'off' && this.dynRes.scale <= Q.minScale + 0.001);
+    }
+    if (this.input.touchEnabled) {
+      const mode = this.cameraController.isFreeFly ? 'fly' : this.vehicles.driver ? 'car' : 'foot';
+      this.input.setTouchMode(mode, { amphibious: !!this.vehicles.driver?.spec.amphibious, tank: false });
+    }
+    if (this.input.wasPressed('F3')) this.debug.toggle();
+    if (this.input.wasPressed('KeyM')) this.setMuted(!this.voice.isMuted);
+    if (this.input.wasPressed('Tab')) this.settingsMenu.toggle();
+    if (this.input.wasPressed('Backslash')) {
+      const order: TimeMode[] = ['cycle', 'night', 'day'];
+      this.setTimeMode(order[(order.indexOf(this.environment.timeMode) + 1) % order.length]);
+    }
+    this.input.enterAsF = true;
+    this.vehicles.handleKeys();
+    if (this.input.wasPressed('KeyP')) {
+      if (this.fpActive) this.setFirstPerson(false);
+      else if (this.vehicles.driver || this.cameraController.isDriverView) this.setDriverView(!this.cameraController.isDriverView);
+      else if (this.canFirstPerson()) this.setFirstPerson(true);
+    }
+    if (this.cameraController.isDriverView && (!this.vehicles.driver || this.cameraController.isFreeFly)) this.setDriverView(false);
+    if (this.fpActive && !(this.cameraController.isFirstPerson && this.canFirstPerson())) {
+      const swam = this.player.active && !this.player.inVehicle && this.player.swimming;
+      this.setFirstPerson(false);
+      if (swam) this.toast.show(txt.camera.firstPersonSwim, 2600);
+    }
+    if (this.input.wasPressed('KeyV') && !this.vehicles.driver) this.toggleFreeFly();
+    if (this.cameraController.isFreeFly && this.input.wasPressed('KeyT')) {
+      this.world.origin.toWorld(this.camera.position, this.tmpA);
+      this.player.teleportTo(this.tmpA);
+      this.toggleFreeFly();
+    }
+
+    this.player.update(dt, alpha);
+    this.vehicles.update(alpha, this.world.playerWorld, dt);
+    this.orbit.allowUnderwater = this.player.active && !this.player.inVehicle && this.player.swimming;
+    this.cameraController.update(dt);
+    if (this.fpActive && this.cameraController.isFirstPerson) this.player.setLookFacing(this.firstPerson.heading);
+
+    this.weather.update(dt, this.time.elapsed, this.camera, this.world.origin.origin.x, this.world.origin.origin.z, this.renderer.domElement.height, 0);
+    CabinState.rain = this.weather.intensity;
+    this.player.model.setUmbrella(this.weather.umbrellaWanted && this.hudSettings.values.rainUmbrella && this.player.active && !this.player.inVehicle);
+    this.world.update(dt, this.time.elapsed, this.camera, this.cameraController.isFreeFly);
+    this.hud.setLoading(this.player.active && !this.player.inVehicle && !this.player.ready);
+    this.environment.update(this.camera, dt);
+    NightLamps.on = this.environment.lampOn;
+
+    this.debug.update(dt, () => {
+      const info = this.renderer.info;
+      const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+      const ws = this.world.stats;
+      return {
+        fps: this.time.fps,
+        frameMs: this.time.frameMs,
+        world: ws,
+        origin: this.world.origin.origin,
+        physicsBodies: this.physics.bodyCount,
+        physicsColliders: this.physics.colliderCount,
+        colliderChunks: this.world.terrainPhysics.activeCount,
+        groundHeight: this.world.terrain.heightAt(this.world.playerWorld.x, this.world.playerWorld.z),
+        playerState: this.player.state,
+        speedKmh: ws.speedKmh,
+        visibleObjects: info.render.calls,
+        triangles: info.render.triangles,
+        geometries: info.memory.geometries,
+        textures: info.memory.textures,
+        heapMB: mem ? mem.usedJSHeapSize / 1048576 : null,
+        lodDistances: Config.lod.distances,
+        chunkSize: Config.world.chunkSize,
+        streamingState: ws.queued > 0 ? `loading (${ws.queued} queued)` : 'idle',
+      };
+    });
+
+    const shadowEvery = this.shadows.interval;
+    if (shadowEvery > 1) {
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = this.shadowTick++ % shadowEvery === 0;
+    } else if (!this.renderer.shadowMap.autoUpdate) {
+      this.renderer.shadowMap.autoUpdate = true;
+      this.shadowTick = 0;
+    }
+    this.renderer.render(this.scene, this.camera);
+    this.input.endFrame();
+  };
+
+  // ------------------------------------------------------------------ helpers
+  private project = (world: THREE.Vector3): { x: number; y: number } | null => {
+    this.world.origin.toLocal(world, this.tmpB);
+    this.tmpB.project(this.camera);
+    if (this.tmpB.z < -1 || this.tmpB.z > 1) return null;
+    return { x: (this.tmpB.x * 0.5 + 0.5) * this.container.clientWidth, y: (-this.tmpB.y * 0.5 + 0.5) * this.container.clientHeight };
+  };
+
+  private canFirstPerson(): boolean {
+    const p = this.player;
+    return p.active && p.ready && !p.inVehicle && !p.swimming && !this.cameraController.isFreeFly && !this.vehicles.driver;
+  }
+
+  private setFirstPerson(on: boolean): void {
+    if (on) {
+      if (this.fpActive || !this.canFirstPerson() || !this.cameraController.enterFirstPerson()) return;
+      this.fpActive = true;
+      this.player.model.setFirstPerson(true);
+      this.player.setLookFacing(this.firstPerson.heading);
+      this.toast.show(txt.camera.firstPersonOn, 2400);
+    } else {
+      if (!this.fpActive) return;
+      this.fpActive = false;
+      this.cameraController.exitFirstPerson();
+      this.player.model.setFirstPerson(false);
+      this.player.setLookFacing(null);
+    }
+  }
+
+  private setDriverView(on: boolean): void {
+    const v = this.vehicles.driver;
+    if (on) {
+      if (!v) return;
+      if (this.cameraController.enterDriverView()) v.setPlayerVisible(false);
+    } else {
+      this.cameraController.exitDriverView();
+      v?.setPlayerVisible(true);
+    }
+  }
+
+  private toggleFreeFly(): void {
+    if (this.fpActive) this.setFirstPerson(false);
+    this.cameraController.toggle();
+    this.player.active = !this.cameraController.isFreeFly;
+  }
+
+  private setTimeMode(mode: TimeMode): void {
+    this.environment.setTimeMode(mode);
+    this.toast.show(mode === 'cycle' ? 'Day and night cycle' : mode === 'night' ? 'Always night' : 'Always day');
+    this.settingsMenu?.refresh();
+  }
+
+  private setMuted(muted: boolean): void {
+    if (this.voice.isMuted !== muted) this.voice.toggleMute();
+    this.vehicles.setMuted(muted);
+    this.weather?.setMuted(muted);
+    this.hudSettings.set('muted', muted);
+    this.settingsMenu?.refresh();
+  }
+
+  /** N menu: bring a vehicle next to the player. Returns null when it worked, or a message. */
+  private summonVehicle(id: string): string | null {
+    const m = txt.vehicleMenu;
+    if (!this.player.ready) return m.notReady;
+    if (this.player.inVehicle) return m.busyDriving;
+    if (this.player.swimming) return m.busySwimming;
+    const spec = SPECS[id as keyof typeof SPECS];
+    if (!spec) return null;
+    const now = performance.now();
+    const wait = SUMMON_COOLDOWN_MS - (now - (this.lastSummon.get(id) ?? -Infinity));
+    if (wait > 0) return `${m.cooldown} (${Math.ceil(wait / 1000)} ${m.seconds})`;
+    const T = this.world.terrain;
+    const pw = this.player.getWorldPosition(new THREE.Vector3());
+    const yaw = this.orbit.yaw;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const rx = -fz, rz = fx;
+    const hx = spec.half.x, hz = spec.half.z;
+    const side = hx + 2.6, ahead = hz * 0.4;
+    const cand: [number, number][] = [[side, ahead], [-side, ahead], [side, ahead + hz + 2], [-side, ahead + hz + 2], [0, hz + 4]];
+    const hp = T.heightAt(pw.x, pw.z);
+    let best = cand[0], bd = Infinity;
+    for (const [k, f] of cand) {
+      const x = pw.x + rx * k + fx * f, z = pw.z + rz * k + fz * f;
+      const d = Math.abs(T.heightAt(x, z) - hp) + Math.abs(T.heightAt(x + fx * hz, z + fz * hz) - hp) + Math.abs(T.heightAt(x - fx * hz, z - fz * hz) - hp);
+      if (d < bd) { bd = d; best = [k, f]; }
+    }
+    const x = pw.x + rx * best[0] + fx * best[1], z = pw.z + rz * best[0] + fz * best[1];
+    this.vehicles.summon(spec, x, z, Math.atan2(fx, fz));
+    this.lastSummon.set(id, now);
+    return null;
+  }
+
+  private applyRenderScale(): void {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    const dpr = window.devicePixelRatio || 1;
+    const budget = Math.sqrt(Q.maxPixels / (w * h));
+    const ratio = Math.max(0.5, Math.min(dpr, Q.maxDpr, budget) * this.dynRes.scale);
+    this.renderer.setPixelRatio(Math.min(ratio, Math.sqrt(16_000_000 / (w * h))));
+  }
+
+  private onResize = (): void => {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  };
+
+  /** Used by tests: the driven vehicle, if any. */
+  get driver(): Vehicle | null { return this.vehicles.driver; }
+  get loadRadius(): number { return LOAD_DISTANCE; }
+
+  dispose(): void {
+    this.loop.stop();
+    window.removeEventListener('resize', this.onResize);
+    this.unbindVisibility();
+    this.ctxGuard.dispose();
+    this.settingsMenu.dispose();
+    this.vehicleMenu.dispose();
+    this.vehicles.dispose();
+    this.player.dispose();
+    this.world.dispose();
+    for (const m of this.warmModels) m.dispose();
+    this.renderer.dispose();
+  }
+}

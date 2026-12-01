@@ -1,0 +1,436 @@
+import * as THREE from 'three';
+import { Config } from '../core/Config';
+import type { Bus } from '../core/EventBus';
+import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import { BdTerrain, TerrainPhysics } from '../terrain';
+import { TEST_ROAD } from '../terrain/BdTerrain';
+import { WaterMaterial, type SkyUniforms } from '../water';
+import { FloatingOrigin } from './FloatingOrigin';
+import { LOAD_DISTANCE, selectLod } from './LOD';
+import { Seed } from './Seed';
+import { chunkKey, chunkName, chunkOriginX, chunkOriginZ, distanceToChunk, playableOvershoot, worldToChunkCoord } from './WorldGrid';
+import { maxAltitude } from './MapLimit';
+
+/** Live numbers for the optional debug overlay (F3). */
+export interface WorldStats {
+  playerX: number; playerZ: number; chunkId: string;
+  active: number; loading: number; unloading: number; queued: number;
+  loadedGeometries: number; approxMB: number; builtTotal: number; disposedTotal: number;
+  speedKmh: number;
+}
+
+interface LoadedChunk {
+  cx: number; cz: number; lod: number;
+  group: THREE.Group;
+  geos: THREE.BufferGeometry[];
+}
+
+/**
+ * Owns everything that makes up "the world": seed, terrain function, floating origin, chunk streaming, terrain physics.
+ *
+ *  - 500 m chunks (Config.world.chunkSize), loaded around the player within LOAD_DISTANCE (1000 m by default), 4 LOD levels, hysteresis.
+ *  - Directional preloading: the player's velocity is measured; chunks AHEAD are queued first (lookahead = speed x 6 s, max 600 m).
+ *  - Build budget per frame (Config.chunk.maxMeshesPerFrame) so driving fast never freezes the game; nothing is built twice.
+ *  - Unloading disposes geometries (materials are shared) and removes the colliders: no leaks.
+ *  - Far ground plane keeps the horizon continuous beyond the loaded chunks.
+ *
+ * Chunk contents come from `BdTerrain` today (placeholder). The real data (DEM, roads, rivers) plugs in there: PROJECT_STEPS.md B2..B5.
+ */
+export class WorldManager {
+  readonly root = new THREE.Group();
+  readonly seed = new Seed(Config.world.seed);
+  readonly origin: FloatingOrigin;
+  readonly terrain = new BdTerrain();
+  readonly terrainPhysics: TerrainPhysics;
+  readonly water: WaterMaterial;
+  /** Player / camera position in true world coordinates (updated every frame). */
+  readonly playerWorld = new THREE.Vector3();
+
+  private chunks = new Map<string, LoadedChunk>();
+  private queue: { cx: number; cz: number; lod: number; pri: number }[] = [];
+  private lastEval = new THREE.Vector2(1e9, 1e9);
+  private prev = new THREE.Vector3(1e9, 0, 1e9);
+  private vel = new THREE.Vector2();
+  private speed = 0;
+  private sampleScratch = this.terrain.makeSample();
+  private clampTmp = { x: 0, z: 0 };
+  private terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private roadMat = new THREE.MeshLambertMaterial({ color: 0x2a2b2e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  private dashMat = new THREE.MeshLambertMaterial({ color: 0xe8e8e0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  private farGround: THREE.Mesh;
+  private builtTotal = 0;
+  private disposedTotal = 0;
+  private unloadingNow = 0;
+
+  constructor(private scene: THREE.Scene, private bus: Bus, physics: PhysicsWorld, sky: SkyUniforms) {
+    this.root.name = 'WorldRoot';
+    scene.add(this.root);
+    this.water = new WaterMaterial(sky);
+    this.origin = new FloatingOrigin(this.root, bus);
+    this.terrainPhysics = new TerrainPhysics(physics, this.origin, bus);
+
+    this.farGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(200_000, 200_000).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x4d6b2e }),
+    );
+    this.farGround.position.y = 2.8;
+    this.farGround.frustumCulled = false;
+    this.farGround.name = 'FarGround';
+    scene.add(this.farGround);
+  }
+
+  /** Call every frame, after the camera moved. */
+  update(dt: number, time: number, camera: THREE.Object3D, clampCamera: boolean): void {
+    this.origin.update(camera);
+    this.origin.toWorld(camera.position, this.playerWorld);
+
+    if (clampCamera) {
+      const po = playableOvershoot(this.playerWorld.x, this.playerWorld.z, 0, this.clampTmp);
+      camera.position.x -= po.x;
+      camera.position.z -= po.z;
+      this.origin.toWorld(camera.position, this.playerWorld);
+      this.terrain.sample(this.playerWorld.x, this.playerWorld.z, this.sampleScratch);
+      const surface = Math.max(this.sampleScratch.h, Number.isNaN(this.sampleScratch.water) ? -Infinity : this.sampleScratch.water, Config.terrain.seaLevel);
+      const minY = surface + Config.camera.groundClearance;
+      if (camera.position.y < minY) camera.position.y = minY;
+      if (camera.position.y > maxAltitude()) camera.position.y = maxAltitude();
+      this.origin.toWorld(camera.position, this.playerWorld);
+    }
+
+    // velocity (smoothed) for directional preloading
+    if (this.prev.x < 1e8 && dt > 0) {
+      const vx = (this.playerWorld.x - this.prev.x) / dt, vz = (this.playerWorld.z - this.prev.z) / dt;
+      if (Math.hypot(vx, vz) < 400) { // ignore teleports
+        const k = Math.min(1, dt * 2.5);
+        this.vel.x += (vx - this.vel.x) * k;
+        this.vel.y += (vz - this.vel.y) * k;
+      } else this.vel.set(0, 0);
+    }
+    this.prev.copy(this.playerWorld);
+    this.speed = this.vel.length();
+
+    this.water.update(time, this.origin.origin.x, this.origin.origin.z);
+    this.farGround.position.set(camera.position.x, 2.8, camera.position.z); // scene space (outside the floating root), follows the camera
+
+    this.stream(dt);
+    this.terrainPhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
+  }
+
+  get playerChunk(): { cx: number; cz: number } {
+    return worldToChunkCoord(this.playerWorld.x, this.playerWorld.z);
+  }
+
+  /** Number of chunks near the player that are built (used to hold the splash until the ground exists). */
+  get readyChunks(): number {
+    const { cx, cz } = this.playerChunk;
+    let n = 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (this.chunks.has(chunkKey(cx + dx, cz + dz))) n++;
+    return n;
+  }
+
+  get stats(): WorldStats {
+    let geos = 0, bytes = 0;
+    for (const c of this.chunks.values()) {
+      geos += c.geos.length;
+      for (const g of c.geos) for (const a of Object.values(g.attributes)) bytes += (a as THREE.BufferAttribute).array.byteLength;
+    }
+    const { cx, cz } = this.playerChunk;
+    return {
+      playerX: this.playerWorld.x, playerZ: this.playerWorld.z, chunkId: chunkName(cx, cz),
+      active: this.chunks.size, loading: Math.min(this.queue.length, Config.chunk.maxMeshesPerFrame), unloading: this.unloadingNow, queued: this.queue.length,
+      loadedGeometries: geos, approxMB: bytes / 1048576, builtTotal: this.builtTotal, disposedTotal: this.disposedTotal,
+      speedKmh: this.speed * 3.6,
+    };
+  }
+
+  // ------------------------------------------------------------------ streaming
+  private stream(_dt: number): void {
+    const px = this.playerWorld.x, pz = this.playerWorld.z;
+    if (Math.hypot(px - this.lastEval.x, pz - this.lastEval.y) >= Config.chunk.reevaluateDistance || this.chunks.size === 0) {
+      this.lastEval.set(px, pz);
+      this.evaluate(px, pz);
+    }
+    // build a few chunks per frame, nearest-to-predicted-position first
+    let budget = Config.chunk.maxMeshesPerFrame;
+    while (budget-- > 0 && this.queue.length > 0) {
+      const job = this.queue.shift()!;
+      this.build(job.cx, job.cz, job.lod);
+    }
+  }
+
+  private evaluate(px: number, pz: number): void {
+    const S = Config.world.chunkSize;
+    const look = Math.min(600, this.speed * 6);
+    const fx = this.speed > 1 ? px + (this.vel.x / this.speed) * look : px;
+    const fz = this.speed > 1 ? pz + (this.vel.y / this.speed) * look : pz;
+    const R = LOAD_DISTANCE;
+    const range = Math.ceil((R + look) / S) + 1;
+    const { cx: pcx, cz: pcz } = worldToChunkCoord(px, pz);
+
+    const want = new Map<string, { cx: number; cz: number; lod: number; pri: number }>();
+    for (let dz = -range; dz <= range; dz++) {
+      for (let dx = -range; dx <= range; dx++) {
+        const cx = pcx + dx, cz = pcz + dz;
+        const d = distanceToChunk(px, pz, cx, cz);
+        const dAhead = distanceToChunk(fx, fz, cx, cz);
+        if (d > R && dAhead > R) continue;
+        const key = chunkKey(cx, cz);
+        const cur = this.chunks.get(key);
+        // chunks ahead are loaded at their detail level measured from the PREDICTED position (so there are no holes at speed); chunks behind use the real position
+        const dl = Math.min(d, dAhead);
+        const lod = selectLod(dl, cur?.lod);
+        want.set(key, { cx, cz, lod, pri: dAhead * 1.0 + d * 0.25 });
+      }
+    }
+
+    // unload: anything not wanted (hysteresis comes from the 1.12 factor on the load radius)
+    this.unloadingNow = 0;
+    for (const [key, c] of this.chunks) {
+      if (want.has(key)) continue;
+      const d = Math.min(distanceToChunk(px, pz, c.cx, c.cz), distanceToChunk(fx, fz, c.cx, c.cz));
+      if (d > R * 1.12) { this.unload(key); this.unloadingNow++; }
+    }
+
+    // queue: new chunks and LOD changes, no duplicates
+    this.queue = [];
+    for (const [key, w] of want) {
+      const cur = this.chunks.get(key);
+      if (cur && cur.lod === w.lod) continue;
+      this.queue.push(w);
+    }
+    this.queue.sort((a, b) => a.pri - b.pri);
+  }
+
+  private unload(key: string): void {
+    const c = this.chunks.get(key);
+    if (!c) return;
+    this.root.remove(c.group);
+    for (const g of c.geos) g.dispose();
+    this.chunks.delete(key);
+    this.disposedTotal++;
+    this.bus.emit('chunk:unloaded', { key, cx: c.cx, cz: c.cz });
+  }
+
+  // ------------------------------------------------------------------ chunk building (main thread, budgeted)
+  private build(cx: number, cz: number, lod: number): void {
+    const key = chunkKey(cx, cz);
+    const old = this.chunks.get(key);
+    if (old) { // LOD change: replace in place
+      this.root.remove(old.group);
+      for (const g of old.geos) g.dispose();
+      this.chunks.delete(key);
+      this.disposedTotal++; // a LOD change replaces the old meshes: they are disposed too
+    }
+    const S = Config.world.chunkSize;
+    const n = Config.lod.vertsPerSide[lod];
+    const vn = n + 1;
+    const step = S / n;
+    const ox = chunkOriginX(cx), oz = chunkOriginZ(cz);
+    const T = this.terrain;
+    const smp = T.makeSample();
+
+    // heights on a grid with a 1-cell border (normals at the chunk edge need the neighbours, so neighbouring chunks of any LOD agree)
+    const en = n + 3;
+    const eh = new Float32Array(en * en);
+    const waterAt = new Float32Array(vn * vn).fill(NaN);
+    for (let iz = 0; iz < en; iz++) {
+      for (let ix = 0; ix < en; ix++) {
+        T.sample(ox + (ix - 1) * step, oz + (iz - 1) * step, smp);
+        eh[iz * en + ix] = smp.h;
+        if (ix >= 1 && ix <= n + 1 && iz >= 1 && iz <= n + 1) waterAt[(iz - 1) * vn + (ix - 1)] = smp.water;
+      }
+    }
+
+    const skirtV = 4 * vn;
+    const total = vn * vn + skirtV;
+    const pos = new Float32Array(total * 3);
+    const nor = new Float32Array(total * 3);
+    const col = new Float32Array(total * 3);
+    const heights = new Float32Array(vn * vn);
+    const skirtDepth = Config.terrain.skirtDepth;
+    let hasWater = false;
+
+    for (let iz = 0; iz < vn; iz++) {
+      for (let ix = 0; ix < vn; ix++) {
+        const i = iz * vn + ix;
+        const e = (iz + 1) * en + (ix + 1);
+        const h = eh[e];
+        heights[i] = h;
+        pos[i * 3] = ix * step; pos[i * 3 + 1] = h; pos[i * 3 + 2] = iz * step;
+        const nx = eh[e - 1] - eh[e + 1], nz = eh[e - en] - eh[e + en], ny = 2 * step;
+        const l = Math.hypot(nx, ny, nz);
+        nor[i * 3] = nx / l; nor[i * 3 + 1] = ny / l; nor[i * 3 + 2] = nz / l;
+        const wx = ox + ix * step, wz = oz + iz * step;
+        this.colour(wx, wz, h, waterAt[i], col, i * 3);
+        if (!Number.isNaN(waterAt[i]) || h < 3.6) hasWater = true;
+      }
+    }
+    // skirts: duplicate the border vertices lower down, so a LOD / chunk seam never shows the sky
+    let sk = vn * vn;
+    const skirtIdx: number[] = [];
+    const edge = (srcIdx: number[]): void => {
+      const first = sk;
+      for (const s of srcIdx) {
+        pos[sk * 3] = pos[s * 3]; pos[sk * 3 + 1] = pos[s * 3 + 1] - skirtDepth; pos[sk * 3 + 2] = pos[s * 3 + 2];
+        nor[sk * 3] = nor[s * 3]; nor[sk * 3 + 1] = nor[s * 3 + 1]; nor[sk * 3 + 2] = nor[s * 3 + 2];
+        col[sk * 3] = col[s * 3]; col[sk * 3 + 1] = col[s * 3 + 1]; col[sk * 3 + 2] = col[s * 3 + 2];
+        sk++;
+      }
+      for (let k = 0; k < srcIdx.length - 1; k++) {
+        const a = srcIdx[k], b = srcIdx[k + 1], c = first + k, d = first + k + 1;
+        skirtIdx.push(a, c, b, b, c, d);
+      }
+    };
+    const north: number[] = [], south: number[] = [], west: number[] = [], east: number[] = [];
+    for (let k = 0; k < vn; k++) { north.push(k); south.push(n * vn + k); west.push(k * vn); east.push(k * vn + n); }
+    edge(north); edge(south.slice().reverse()); edge(west.slice().reverse()); edge(east);
+
+    const idx = new Uint32Array(n * n * 6 + skirtIdx.length);
+    let q = 0;
+    for (let iz = 0; iz < n; iz++) {
+      for (let ix = 0; ix < n; ix++) {
+        const a = iz * vn + ix, b = a + 1, c = a + vn, d = c + 1;
+        idx[q++] = a; idx[q++] = c; idx[q++] = b;
+        idx[q++] = b; idx[q++] = c; idx[q++] = d;
+      }
+    }
+    for (const v of skirtIdx) idx[q++] = v;
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.boundingBox = new THREE.Box3(new THREE.Vector3(0, -30, 0), new THREE.Vector3(S, 60, S));
+    geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
+
+    const group = new THREE.Group();
+    group.name = chunkName(cx, cz);
+    group.position.set(ox, 0, oz);
+    const mesh = new THREE.Mesh(geo, this.terrainMat);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    const geos: THREE.BufferGeometry[] = [geo];
+
+    if (hasWater) {
+      const wg = this.buildWater(heights, waterAt, vn, n, step);
+      if (wg) {
+        const wm = new THREE.Mesh(wg, this.water.material);
+        wm.renderOrder = 2;
+        group.add(wm);
+        geos.push(wg);
+      }
+    }
+
+    if (lod <= 2) { // test highway ribbon (replaced by the road network, step B4)
+      const rg = this.buildTestRoad(cx, oz, S, T);
+      if (rg) {
+        const rm = new THREE.Mesh(rg.road, this.roadMat);
+        rm.receiveShadow = true;
+        group.add(rm);
+        geos.push(rg.road);
+        if (lod <= 1) {
+          const dm = new THREE.Mesh(rg.dash, this.dashMat);
+          group.add(dm);
+          geos.push(rg.dash);
+        }
+      }
+    }
+
+    this.root.add(group);
+    this.chunks.set(key, { cx, cz, lod, group, geos });
+    this.builtTotal++;
+    this.bus.emit('chunk:loaded', { key, cx, cz, lod, vertsPerSide: n, heights });
+  }
+
+  /** Per-vertex ground colour: grass with patches of soil, mud at the water's edge. */
+  private colour(wx: number, wz: number, h: number, water: number, out: Float32Array, o: number): void {
+    const t = 0.5 + 0.5 * Math.sin(wx * 0.013) * Math.cos(wz * 0.017) + 0.25 * Math.sin(wx * 0.071 + wz * 0.053);
+    const k = Math.min(1, Math.max(0, t));
+    let r = 0.27 + 0.09 * k, g = 0.43 + 0.1 * k, b = 0.16 + 0.04 * k; // green fields
+    const mud = h < 4.4 || !Number.isNaN(water);
+    if (mud) { r = 0.36; g = 0.31; b = 0.2; }
+    else if (k > 0.82) { r = 0.42; g = 0.36; b = 0.22; } // dry soil patches
+    out[o] = r; out[o + 1] = g; out[o + 2] = b;
+  }
+
+  private buildWater(heights: Float32Array, waterAt: Float32Array, vn: number, n: number, step: number): THREE.BufferGeometry | null {
+    // water exists only if some vertex is under water; the plane is at the local water level, depth = level - ground
+    let level = NaN;
+    for (let i = 0; i < waterAt.length; i++) if (!Number.isNaN(waterAt[i])) { level = waterAt[i]; break; }
+    if (Number.isNaN(level)) return null;
+    const total = vn * vn;
+    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), depth = new Float32Array(total), flow = new Float32Array(total * 2);
+    for (let i = 0; i < total; i++) {
+      const ix = i % vn, iz = (i / vn) | 0;
+      pos[i * 3] = ix * step; pos[i * 3 + 1] = level; pos[i * 3 + 2] = iz * step;
+      nor[i * 3 + 1] = 1;
+      depth[i] = level - heights[i];
+    }
+    const idx = new Uint16Array(n * n * 6);
+    let q = 0;
+    for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) {
+      const a = iz * vn + ix, b = a + 1, c = a + vn, d = c + 1;
+      idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('aDepth', new THREE.BufferAttribute(depth, 1));
+    g.setAttribute('aFlow', new THREE.BufferAttribute(flow, 2));
+    g.setAttribute('aStep', new THREE.BufferAttribute(new Float32Array(total).fill(step), 1));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const S = Config.world.chunkSize;
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(0, level - 3, 0), new THREE.Vector3(S, level + 3, S));
+    g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+    return g;
+  }
+
+  private buildTestRoad(cx: number, oz: number, S: number, T: BdTerrain): { road: THREE.BufferGeometry; dash: THREE.BufferGeometry } | null {
+    const R = TEST_ROAD;
+    if (Math.floor(R.x / S) !== cx) return null; // the road lies fully inside the chunk column that contains x = R.x
+    const x0 = R.x - chunkOriginX(cx), hw = R.halfWidth;
+    const seg = 4, nSeg = Math.round(S / seg);
+    const rp: number[] = [], ri: number[] = [];
+    const dp: number[] = [], di: number[] = [];
+    for (let k = 0; k <= nSeg; k++) {
+      const lz = k * seg, wz = oz + lz;
+      if (wz < R.z0 || wz > R.z1) continue;
+      const y = T.heightAt(R.x, wz) + 0.04;
+      rp.push(x0 - hw, y, lz, x0 + hw, y, lz);
+      const v = rp.length / 3;
+      if (v >= 4) ri.push(v - 4, v - 2, v - 3, v - 3, v - 2, v - 1);
+    }
+    if (rp.length < 12) return null;
+    for (let k = 0; k < nSeg; k += 3) { // dashes: 12 m period (4 m segments x 3), 6 m long
+      const lz = k * seg, wz = oz + lz;
+      if (wz < R.z0 || wz + 8 > R.z1) continue;
+      const y0 = T.heightAt(R.x, wz) + 0.07, y1 = T.heightAt(R.x, wz + 6) + 0.07;
+      const b = dp.length / 3;
+      dp.push(x0 - 0.15, y0, lz, x0 + 0.15, y0, lz, x0 - 0.15, y1, lz + 6, x0 + 0.15, y1, lz + 6);
+      di.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    }
+    const mk = (p: number[], i: number[]): THREE.BufferGeometry => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      const nn: number[] = [];
+      for (let k = 0; k < p.length / 3; k++) nn.push(0, 1, 0);
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3));
+      g.setIndex(i);
+      g.computeBoundingSphere();
+      return g;
+    };
+    return { road: mk(rp, ri), dash: mk(dp.length ? dp : [0, 0, 0, 0, 0, 0, 0, 0, 0], di.length ? di : [0, 0, 0]) };
+  }
+
+  dispose(): void {
+    for (const key of [...this.chunks.keys()]) this.unload(key);
+    this.terrainMat.dispose();
+    this.roadMat.dispose();
+    this.dashMat.dispose();
+    this.farGround.geometry.dispose();
+    (this.farGround.material as THREE.Material).dispose();
+    this.scene.remove(this.farGround);
+    this.water.dispose();
+  }
+}

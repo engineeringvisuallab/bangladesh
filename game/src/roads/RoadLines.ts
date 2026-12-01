@@ -1,33 +1,117 @@
 import * as THREE from 'three';
 
 /**
- * REAL ROAD CENTRE LINES (Step 2d). From public/data/bd_roads.json (made by tools/preprocess/make_bd_roads.py from the BGD_roads shapefile):
- * only the centre line of every road, drawn as a thin coloured ribbon draped on the terrain. NO road surface, no levelling of the ground,
- * no collision (that is a later step). The shapefile has no road name / number, only a class, so that is all the readout can show.
+ * REAL ROADS (Step 2d + 2g). From public/data/bd_roads.json (made by tools/preprocess/make_bd_roads.py from the BGD_roads shapefile).
  * File: { classes: string[], lines: [{ c: class, m: median 0 / 1 / 2, p: [x0, z0, dx1, dz1, ...] }] } in game metres.
+ *
+ * 1. Centre lines: a thin coloured ribbon (key 3 shows / hides it).
+ * 2. ROAD SURFACE (2g, prototype): a flat asphalt ribbon laid on the ground (the terrain is NOT changed), width from the EVCity road classes
+ *    (Config.roadLines.surface.halfWidth), centre line + edge lines on the wider roads.
+ * 3. AUTOMATIC BRIDGES (2g): wherever a road crosses water (river / sea) a bridge deck is built: ramps (max grade) up to a level clear of the
+ *    water, a flat deck over the water, railings, piers. The deck has Rapier colliders (BridgePhysics.ts), so cars and the player drive over it.
+ *
+ * The shapefile has no road name / number, only a class, so that is all the readout can show.
  */
 export interface RoadLineFile { classes: string[]; lines: { c: number; m: number; p: number[] }[] }
 
-interface Seg { ax: number; az: number; bx: number; bz: number; len: number; c: number; minX: number; maxX: number; minZ: number; maxZ: number }
+interface Seg { ax: number; az: number; bx: number; bz: number; len: number; c: number; li: number; d0: number; minX: number; maxX: number; minZ: number; maxZ: number }
+interface Line { c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
 
-/** Class colours: primary red, secondary yellow, other road white, trail grey. */
+/** Class colours of the centre lines: primary red, secondary yellow, other road white, trail grey. */
 export const COLOURS: [number, number, number][] = [[1, 0.23, 0.19], [1, 0.84, 0.04], [0.95, 0.95, 0.95], [0.6, 0.63, 0.66]];
 
-export interface RoadLineOptions { width: number; lift: number; step: number; trails: boolean }
+export interface BridgeOptions {
+  /** Deck top is at least this high (m) above the highest water level it crosses (a speedboat passes under). */
+  clearance: number;
+  /** Ramp slope (rise / run). */
+  maxGrade: number;
+  /** The deck starts this far (m) beyond the water edge on each bank, before the ramp. */
+  pad: number;
+  /** Water runs closer than `mergeGap` m share one bridge; wet pieces shorter than `minSpan` m are ignored. */
+  mergeGap: number;
+  minSpan: number;
+  /** Deck slab thickness, railing height / thickness (m). */
+  thickness: number;
+  rail: number;
+  railW: number;
+  /** Piece length of the deck (m), distance between piers (m), pier length along the road (m). */
+  piece: number;
+  pierStep: number;
+  pierSize: number;
+  /** Scan step along a line when looking for water (m). */
+  scanStep: number;
+}
+
+export interface RoadSurfaceOptions {
+  enabled: boolean;
+  /** Half width of the paved road (m) for Primary, Secondary, Other road, Trail. */
+  halfWidth: number[];
+  /** Soft verge outside the paved edge (m): the ground shader shows gravel there and trees / grass stay off. */
+  shoulder: number;
+  /** Ribbon piece length (m) at LOD 0; doubled for every coarser LOD. */
+  step: number;
+  /** Height of the asphalt above the ground (m). */
+  lift: number;
+  asphalt: [number, number, number];
+  lineCentre: [number, number, number];
+  lineEdge: [number, number, number];
+  concrete: [number, number, number];
+  /** Roads with at least this half width get centre + edge lines. */
+  linesFrom: number;
+  bridge: BridgeOptions;
+}
+
+export interface RoadLineOptions { width: number; lift: number; step: number; trails: boolean; surface: RoadSurfaceOptions }
+
+export interface BridgePt { x: number; y: number; z: number }
+/** One bridge: `pts` = the centre of the deck top every `piece` m, from the foot of one ramp to the foot of the other. */
+export interface Bridge {
+  line: number; cls: number; hw: number; d0: number; d1: number; pts: BridgePt[];
+  minX: number; maxX: number; minZ: number; maxZ: number;
+}
+
+/** What the roads need to know about the terrain (set once by the WorldManager). */
+export interface TerrainProbe {
+  groundAt(x: number, z: number): number;
+  /** Water surface level at (x, z) when the ground there is under water, otherwise NaN. */
+  waterAt(x: number, z: number): number;
+}
+
+const CELL = 250;
+const key = (ix: number, iz: number): number => (ix + 4096) * 8192 + (iz + 4096);
+const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 
 export class RoadLines {
   readonly classes: string[];
   private segs: Seg[] = [];
+  private lines: Line[] = [];
+  private grid = new Map<number, number[]>();
+  private probe: TerrainProbe | null = null;
+  /** Every bridge found so far (a line is scanned for water when the first chunk next to it is built). */
+  readonly bridges: Bridge[] = [];
+  private readonly reach: number;
 
   constructor(f: RoadLineFile, private opt: RoadLineOptions) {
     this.classes = f.classes;
+    const S = opt.surface;
+    this.reach = Math.max(...S.halfWidth) + S.shoulder;
     for (const l of f.lines) {
       if (l.c === 3 && !opt.trails) continue;
+      const li = this.lines.length;
+      const line: Line = { c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
+      this.lines.push(line);
       let x = l.p[0], z = l.p[1];
       for (let i = 2; i + 1 < l.p.length; i += 2) {
         const nx = x + l.p[i], nz = z + l.p[i + 1];
         const len = Math.hypot(nx - x, nz - z);
-        if (len > 0.01) this.segs.push({ ax: x, az: z, bx: nx, bz: nz, len, c: l.c, minX: Math.min(x, nx), maxX: Math.max(x, nx), minZ: Math.min(z, nz), maxZ: Math.max(z, nz) });
+        if (len > 0.01) {
+          const seg: Seg = { ax: x, az: z, bx: nx, bz: nz, len, c: l.c, li, d0: line.length, minX: Math.min(x, nx), maxX: Math.max(x, nx), minZ: Math.min(z, nz), maxZ: Math.max(z, nz) };
+          const si = this.segs.length;
+          this.segs.push(seg);
+          this.addToGrid(si, seg);
+          line.length += len;
+          line.xs.push(nx); line.zs.push(nz); line.cum.push(line.length);
+        }
         x = nx; z = nz;
       }
     }
@@ -35,16 +119,74 @@ export class RoadLines {
 
   get count(): number { return this.segs.length; }
 
+  halfWidth(cls: number): number { return this.opt.surface.halfWidth[cls] ?? this.opt.surface.halfWidth[2]; }
+
+  /** Gives the roads the terrain (needed to find water and the ground height for the bridges). */
+  attachTerrain(p: TerrainProbe): void { this.probe = p; }
+
+  private addToGrid(si: number, s: Seg): void {
+    const r = this.reach + 2;
+    const x0 = Math.floor((s.minX - r) / CELL), x1 = Math.floor((s.maxX + r) / CELL), z0 = Math.floor((s.minZ - r) / CELL), z1 = Math.floor((s.maxZ + r) / CELL);
+    for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
+      const k = key(ix, iz);
+      const a = this.grid.get(k);
+      if (a) a.push(si); else this.grid.set(k, [si]);
+    }
+  }
+
+  private distTo(s: Seg, x: number, z: number): number {
+    const t = Math.max(0, Math.min(1, ((x - s.ax) * (s.bx - s.ax) + (z - s.az) * (s.bz - s.az)) / (s.len * s.len)));
+    return Math.hypot(x - (s.ax + (s.bx - s.ax) * t), z - (s.az + (s.bz - s.az) * t));
+  }
+
   /** Nearest centre line within `maxDist` m of (x, z): its class name and distance, or null. */
   nearest(x: number, z: number, maxDist = 25): { cls: number; name: string; dist: number } | null {
     let best = maxDist, cls = -1;
-    for (const s of this.segs) {
-      if (x < s.minX - maxDist || x > s.maxX + maxDist || z < s.minZ - maxDist || z > s.maxZ + maxDist) continue;
-      const t = Math.max(0, Math.min(1, ((x - s.ax) * (s.bx - s.ax) + (z - s.az) * (s.bz - s.az)) / (s.len * s.len)));
-      const d = Math.hypot(x - (s.ax + (s.bx - s.ax) * t), z - (s.az + (s.bz - s.az) * t));
-      if (d < best - 1 || (d <= best + 1 && (cls < 0 || s.c < cls))) { best = Math.min(best, d); cls = s.c; } // at a junction the higher class wins (within 1 m)
+    const n = Math.ceil(maxDist / CELL);
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (let ix = cx - n; ix <= cx + n; ix++) for (let iz = cz - n; iz <= cz + n; iz++) {
+      const cell = this.grid.get(key(ix, iz));
+      if (!cell) continue;
+      for (const si of cell) {
+        const s = this.segs[si];
+        if (x < s.minX - maxDist || x > s.maxX + maxDist || z < s.minZ - maxDist || z > s.maxZ + maxDist) continue;
+        const d = this.distTo(s, x, z);
+        if (d < best - 1 || (d <= best + 1 && (cls < 0 || s.c < cls))) { best = Math.min(best, d); cls = s.c; } // at a junction the higher class wins (within 1 m)
+      }
     }
     return cls < 0 ? null : { cls, name: this.classes[cls] ?? 'Road', dist: best };
+  }
+
+  /** 0..1: 1 on the paved road, falling to 0 over the verge (`shoulder` m). Used by the ground shader, grass, trees and the surface kind under the wheels. */
+  surfaceWeight(x: number, z: number): number {
+    const cell = this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (!cell) return 0;
+    const sh = this.opt.surface.shoulder;
+    let w = 0;
+    for (const si of cell) {
+      const s = this.segs[si];
+      const hw = this.halfWidth(s.c);
+      const r = hw + sh;
+      if (x < s.minX - r || x > s.maxX + r || z < s.minZ - r || z > s.maxZ + r) continue;
+      const d = this.distTo(s, x, z);
+      if (d >= r) continue;
+      const k = d <= hw ? 1 : smooth(1 - (d - hw) / sh);
+      if (k > w) { w = k; if (w >= 1) break; }
+    }
+    return w;
+  }
+
+  /** True when (x, z) is closer than `margin` m to the EDGE of any road (the paved half width is added). */
+  nearEdge(x: number, z: number, margin: number): boolean {
+    const cell = this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (!cell) return false;
+    for (const si of cell) {
+      const s = this.segs[si];
+      const r = this.halfWidth(s.c) + margin;
+      if (x < s.minX - r || x > s.maxX + r || z < s.minZ - r || z > s.maxZ + r) continue;
+      if (this.distTo(s, x, z) < r) return true;
+    }
+    return false;
   }
 
   /** Points for the name labels: one at the start of every line and then one every `spacing` m along it (at most `max` points; the longest lines first are NOT favoured: all lines get their start point). */
@@ -68,12 +210,29 @@ export class RoadLines {
     return Array.from({ length: max }, (_, i) => out[Math.floor(i * k)]);
   }
 
-  /** Ribbon geometry of one chunk (a piece belongs to the chunk that holds its start), or null when no line starts in it. `ox`, `oz` = chunk origin. */
+  /** The segments whose box touches the rectangle (each once). */
+  private segsIn(x0: number, z0: number, x1: number, z1: number): Seg[] {
+    const seen = new Set<number>();
+    const out: Seg[] = [];
+    for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) for (let iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) {
+      const cell = this.grid.get(key(ix, iz));
+      if (!cell) continue;
+      for (const si of cell) {
+        if (seen.has(si)) continue;
+        seen.add(si);
+        const s = this.segs[si];
+        if (s.maxX < x0 || s.minX > x1 || s.maxZ < z0 || s.minZ > z1) continue;
+        out.push(s);
+      }
+    }
+    return out;
+  }
+
+  /** Ribbon geometry of the centre lines of one chunk (a piece belongs to the chunk that holds its start), or null when no line starts in it. `ox`, `oz` = chunk origin. */
   buildChunk(ox: number, oz: number, S: number, heightAt: (x: number, z: number) => number, extraLift = 0): THREE.BufferGeometry | null {
     const pos: number[] = [], col: number[] = [], idx: number[] = [];
     const hw = this.opt.width / 2, lift = this.opt.lift + extraLift, step = this.opt.step;
-    for (const s of this.segs) {
-      if (s.maxX < ox - hw || s.minX > ox + S + hw || s.maxZ < oz - hw || s.minZ > oz + S + hw) continue;
+    for (const s of this.segsIn(ox - hw, oz - hw, ox + S + hw, oz + S + hw)) {
       const dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len, nx = -dz, nz = dx;
       const c = COLOURS[s.c] ?? COLOURS[2];
       for (let t = 0; t < s.len; t += step) {
@@ -92,6 +251,247 @@ export class RoadLines {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx);
+    return g;
+  }
+
+  // ------------------------------------------------------------------ bridges
+
+  private pointAt(L: Line, d: number): { x: number; z: number } {
+    const dd = Math.max(0, Math.min(L.length, d));
+    let lo = 0, hi = L.cum.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L.cum[m] <= dd) lo = m; else hi = m; }
+    const span = L.cum[hi] - L.cum[lo];
+    const t = span > 0 ? (dd - L.cum[lo]) / span : 0;
+    return { x: L.xs[lo] + (L.xs[hi] - L.xs[lo]) * t, z: L.zs[lo] + (L.zs[hi] - L.zs[lo]) * t };
+  }
+
+  /** Finds the water crossings of one line (once) and makes its bridges. Needs `attachTerrain`. */
+  private scanLine(li: number): void {
+    const L = this.lines[li], P = this.probe;
+    if (L.scanned || !P) return;
+    L.scanned = true;
+    const B = this.opt.surface.bridge, lift = this.opt.surface.lift;
+    const wetAt = (d: number): number => { const p = this.pointAt(L, d); return P.waterAt(p.x, p.z); };
+    // 1. wet runs along the line (coarse scan, the edges are refined by bisection)
+    const runs: { a: number; b: number; lvl: number }[] = [];
+    const n = Math.ceil(L.length / B.scanStep);
+    let open: { a: number; lvl: number } | null = null;
+    let prevD = 0;
+    for (let i = 0; i <= n; i++) {
+      const d = Math.min(L.length, i * B.scanStep);
+      const w = wetAt(d);
+      if (!Number.isNaN(w)) {
+        if (!open) {
+          let lo = prevD, hi = d; // dry at lo, wet at hi
+          if (i === 0) lo = hi = 0;
+          else for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (Number.isNaN(wetAt(m))) lo = m; else hi = m; }
+          open = { a: hi, lvl: w };
+        } else open.lvl = Math.max(open.lvl, w);
+      } else if (open) {
+        let lo = prevD, hi = d; // wet at lo, dry at hi
+        for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (Number.isNaN(wetAt(m))) hi = m; else lo = m; }
+        runs.push({ a: open.a, b: lo, lvl: open.lvl });
+        open = null;
+      }
+      prevD = d;
+    }
+    if (open) runs.push({ a: open.a, b: L.length, lvl: open.lvl });
+    // 2. runs that are close together share a bridge
+    const merged: { a: number; b: number; lvl: number }[] = [];
+    for (const r of runs) {
+      const last = merged[merged.length - 1];
+      if (last && r.a - last.b < B.mergeGap) { last.b = r.b; last.lvl = Math.max(last.lvl, r.lvl); } else merged.push({ ...r });
+    }
+    // 3. a bridge for every run (bridges whose ramps would overlap are joined)
+    const out: { a: number; b: number; lvl: number }[] = [];
+    for (const r of merged) {
+      if (r.b - r.a < B.minSpan) continue;
+      const last = out[out.length - 1];
+      if (last) {
+        const prev = this.bridgeExtent(L, last.a, last.b, last.lvl, B, lift, P);
+        const next = this.bridgeExtent(L, r.a, r.b, r.lvl, B, lift, P);
+        if (next.d0 <= prev.d1 + 5) { last.b = r.b; last.lvl = Math.max(last.lvl, r.lvl); continue; }
+      }
+      out.push({ ...r });
+    }
+    for (const r of out) {
+      const br = this.makeBridge(li, L, r.a, r.b, r.lvl, B, lift, P);
+      if (br) { L.bridges.push(br); this.bridges.push(br); }
+    }
+  }
+
+  /** Where a bridge over the wet run [a, b] has its ramps' feet and how high the deck is. */
+  private bridgeExtent(L: Line, a: number, b: number, lvl: number, B: BridgeOptions, lift: number, P: TerrainProbe): { sA: number; sB: number; top: number; d0: number; d1: number } {
+    const sA = Math.max(0, a - B.pad), sB = Math.min(L.length, b + B.pad);
+    const pa = this.pointAt(L, sA), pb = this.pointAt(L, sB);
+    const gA = P.groundAt(pa.x, pa.z) + lift, gB = P.groundAt(pb.x, pb.z) + lift;
+    const top = Math.max(lvl + B.clearance, gA, gB);
+    const d0 = sA > 0 ? Math.max(0, sA - (top - gA) / B.maxGrade) : 0;
+    const d1 = sB < L.length ? Math.min(L.length, sB + (top - gB) / B.maxGrade) : L.length;
+    return { sA, sB, top, d0, d1 };
+  }
+
+  private makeBridge(li: number, L: Line, a: number, b: number, lvl: number, B: BridgeOptions, lift: number, P: TerrainProbe): Bridge | null {
+    const e = this.bridgeExtent(L, a, b, lvl, B, lift, P);
+    if (e.d1 - e.d0 < 1) return null;
+    const pts: BridgePt[] = [];
+    const count = Math.max(1, Math.ceil((e.d1 - e.d0) / B.piece));
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i <= count; i++) {
+      const d = e.d0 + ((e.d1 - e.d0) * i) / count;
+      const p = this.pointAt(L, d);
+      let y = e.top;
+      if (d < e.sA) y = e.top - (e.sA - d) * B.maxGrade;
+      else if (d > e.sB) y = e.top - (d - e.sB) * B.maxGrade;
+      y = Math.max(y, P.groundAt(p.x, p.z) + lift); // never under the ground
+      pts.push({ x: p.x, y, z: p.z });
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+    }
+    const hw = this.halfWidth(L.c);
+    return { line: li, cls: L.c, hw, d0: e.d0, d1: e.d1, pts, minX: minX - hw - 2, maxX: maxX + hw + 2, minZ: minZ - hw - 2, maxZ: maxZ + hw + 2 };
+  }
+
+  private inBridge(L: Line, d: number): boolean {
+    for (const b of L.bridges) if (d >= b.d0 && d <= b.d1) return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------------ road surface + bridge decks
+
+  /**
+   * Asphalt ribbon of one chunk (pieces that start in the chunk; none over a bridge) and the bridge decks that start in it.
+   * `lod` 0 = a piece every `step` m with lines, each coarser LOD doubles the step and drops the lines. Positions are chunk-local.
+   */
+  buildSurface(ox: number, oz: number, S: number, heightAt: (x: number, z: number) => number, lod: number, extraLift = 0): { road: THREE.BufferGeometry | null; bridge: THREE.BufferGeometry | null } {
+    const out: { road: THREE.BufferGeometry | null; bridge: THREE.BufferGeometry | null } = { road: null, bridge: null };
+    if (!this.opt.surface.enabled) return out;
+    const reach = this.reach;
+    const segs = this.segsIn(ox - reach, oz - reach, ox + S + reach, oz + S + reach);
+    for (const s of segs) this.scanLine(s.li);
+    out.road = this.roadRibbon(segs, ox, oz, S, heightAt, lod, extraLift);
+    out.bridge = this.bridgeMesh(ox, oz, S, heightAt);
+    return out;
+  }
+
+  private roadRibbon(segs: Seg[], ox: number, oz: number, S: number, heightAt: (x: number, z: number) => number, lod: number, extraLift: number): THREE.BufferGeometry | null {
+    const SF = this.opt.surface;
+    const pos: number[] = [], col: number[] = [], idx: number[] = [];
+    const step = SF.step * Math.pow(2, Math.min(3, lod));
+    const lift = SF.lift + extraLift;
+    const quad = (a: number[], b: number[], c: number[], d: number[], k: [number, number, number]): void => { // a, b = start left / right; c, d = end left / right
+      const i = pos.length / 3;
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+      for (let n = 0; n < 4; n++) col.push(k[0], k[1], k[2]);
+      idx.push(i, i + 2, i + 1, i + 1, i + 2, i + 3);
+    };
+    for (const s of segs) {
+      const L = this.lines[s.li];
+      const hw = this.halfWidth(s.c);
+      const lines = lod === 0 && hw >= SF.linesFrom;
+      const dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len, nx = -dz, nz = dx;
+      for (let t = 0; t < s.len; t += step) {
+        const px = s.ax + dx * t, pz = s.az + dz * t;
+        if (px < ox || px >= ox + S || pz < oz || pz >= oz + S) continue; // the chunk that holds the start draws the piece
+        const t1 = Math.min(s.len, t + step);
+        if (L.bridges.length && (this.inBridge(L, s.d0 + t) || this.inBridge(L, s.d0 + t1))) continue; // the bridge deck is there
+        const qx = s.ax + dx * t1, qz = s.az + dz * t1;
+        // cross-section at both ends: left / right ground heights (the strip follows the ground, no levelling)
+        const hL0 = heightAt(px + nx * hw, pz + nz * hw) + lift, hR0 = heightAt(px - nx * hw, pz - nz * hw) + lift;
+        const hL1 = heightAt(qx + nx * hw, qz + nz * hw) + lift, hR1 = heightAt(qx - nx * hw, qz - nz * hw) + lift;
+        const P = (x: number, z: number, h: number): number[] => [x - ox, h, z - oz];
+        quad(P(px + nx * hw, pz + nz * hw, hL0), P(px - nx * hw, pz - nz * hw, hR0), P(qx + nx * hw, qz + nz * hw, hL1), P(qx - nx * hw, qz - nz * hw, hR1), SF.asphalt);
+        if (!lines) continue;
+        // a strip at lateral offset `o` (m, + = left) and width `w`, 2 cm above the asphalt
+        const strip = (o: number, w: number, k: [number, number, number]): void => {
+          const f = (lat: number, hA: number, hB: number): number => hA + (hB - hA) * ((hw - lat) / (2 * hw));
+          const l0 = o + w / 2, r0 = o - w / 2;
+          quad(
+            P(px + nx * l0, pz + nz * l0, f(l0, hL0, hR0) + 0.02), P(px + nx * r0, pz + nz * r0, f(r0, hL0, hR0) + 0.02),
+            P(qx + nx * l0, qz + nz * l0, f(l0, hL1, hR1) + 0.02), P(qx + nx * r0, qz + nz * r0, f(r0, hL1, hR1) + 0.02), k,
+          );
+        };
+        strip(0, 0.14, SF.lineCentre);
+        strip(hw - 0.4, 0.12, SF.lineEdge);
+        strip(-(hw - 0.4), 0.12, SF.lineEdge);
+      }
+    }
+    if (!pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const normals = new Float32Array(pos.length);
+    for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
+    g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    g.setIndex(idx);
+    return g;
+  }
+
+  private bridgeMesh(ox: number, oz: number, S: number, heightAt: (x: number, z: number) => number): THREE.BufferGeometry | null {
+    const SF = this.opt.surface, B = SF.bridge;
+    const pos: number[] = [], col: number[] = [], idx: number[] = [];
+    /** One flat face (4 corners around it), turned so that its normal points away from `inside`. */
+    const face = (p: number[][], k: [number, number, number], inside: number[]): void => {
+      const e1 = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], e2 = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
+      const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      const cx = (p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4 - inside[0], cy = (p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4 - inside[1], cz = (p[0][2] + p[1][2] + p[2][2] + p[3][2]) / 4 - inside[2];
+      const q = n[0] * cx + n[1] * cy + n[2] * cz >= 0 ? [p[0], p[1], p[2], p[3]] : [p[0], p[3], p[2], p[1]];
+      const i = pos.length / 3;
+      for (const v of q) { pos.push(v[0], v[1], v[2]); col.push(k[0], k[1], k[2]); }
+      idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    };
+    /** A box between two cross-sections: centres a and b (x, z), lateral range [l0, l1] (+ = right), heights [y0a..y1a] at a and [y0b..y1b] at b. */
+    const box = (ax: number, az: number, bx: number, bz: number, l0: number, l1: number, y0a: number, y1a: number, y0b: number, y1b: number, sideK: [number, number, number], topK: [number, number, number]): void => {
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      const rx = (bz - az) / len, rz = -(bx - ax) / len;
+      const c = (x: number, z: number, l: number, y: number): number[] => [x + rx * l - ox, y, z + rz * l - oz];
+      const A0 = c(ax, az, l0, y0a), A1 = c(ax, az, l1, y0a), A2 = c(ax, az, l1, y1a), A3 = c(ax, az, l0, y1a);
+      const B0 = c(bx, bz, l0, y0b), B1 = c(bx, bz, l1, y0b), B2 = c(bx, bz, l1, y1b), B3 = c(bx, bz, l0, y1b);
+      const mid = [(A0[0] + B2[0]) / 2, (A0[1] + B2[1]) / 2, (A0[2] + B2[2]) / 2];
+      face([A3, A2, B2, B3], topK, mid); // top
+      face([A0, A1, B1, B0], sideK, mid); // bottom
+      face([A0, A3, B3, B0], sideK, mid); // side l0
+      face([A1, A2, B2, B1], sideK, mid); // side l1
+      face([A0, A1, A2, A3], sideK, mid); // end a
+      face([B0, B1, B2, B3], sideK, mid); // end b
+    };
+    const lineQuad = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, o: number, w: number, k: [number, number, number]): void => {
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      const rx = (bz - az) / len, rz = -(bx - ax) / len;
+      const p = (x: number, y: number, z: number, l: number): number[] => [x + rx * l - ox, y + 0.025, z + rz * l - oz];
+      face([p(ax, ay, az, o - w / 2), p(ax, ay, az, o + w / 2), p(bx, by, bz, o + w / 2), p(bx, by, bz, o - w / 2)], k, [(ax + bx) / 2 - ox, Math.min(ay, by) - 5, (az + bz) / 2 - oz]);
+    };
+    const T = B.thickness;
+    for (const br of this.bridges) {
+      if (br.maxX < ox || br.minX > ox + S || br.maxZ < oz || br.minZ > oz + S) continue;
+      const hw = br.hw;
+      for (let j = 0; j + 1 < br.pts.length; j++) {
+        const a = br.pts[j], b = br.pts[j + 1];
+        if (a.x < ox || a.x >= ox + S || a.z < oz || a.z >= oz + S) continue; // the chunk that holds the piece start draws it
+        const plen = Math.hypot(b.x - a.x, b.z - a.z);
+        box(a.x, a.z, b.x, b.z, -hw, hw, a.y - T, a.y, b.y - T, b.y, SF.concrete, SF.asphalt); // deck slab, asphalt on top
+        box(a.x, a.z, b.x, b.z, hw - B.railW, hw, a.y, a.y + B.rail, b.y, b.y + B.rail, SF.concrete, SF.concrete); // railings
+        box(a.x, a.z, b.x, b.z, -hw, -hw + B.railW, a.y, a.y + B.rail, b.y, b.y + B.rail, SF.concrete, SF.concrete);
+        if (hw >= SF.linesFrom) {
+          lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, 0, 0.14, SF.lineCentre);
+          lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, hw - 0.9, 0.12, SF.lineEdge);
+          lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, -(hw - 0.9), 0.12, SF.lineEdge);
+        }
+        if (j % Math.max(1, Math.round(B.pierStep / Math.max(1, plen))) === 0) { // a pier down to the ground / river bed
+          const g = heightAt(a.x, a.z), bottom = a.y - T;
+          if (bottom - g > 1.0 && plen > 0.01) {
+            const half = Math.min(hw * 0.5, 3.5), along = B.pierSize / 2;
+            const fx = (b.x - a.x) / plen, fz = (b.z - a.z) / plen;
+            box(a.x - fx * along, a.z - fz * along, a.x + fx * along, a.z + fz * along, -half, half, g - 0.8, bottom, g - 0.8, bottom, SF.concrete, SF.concrete);
+          }
+        }
+      }
+    }
+    if (!pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
     return g;
   }
 }

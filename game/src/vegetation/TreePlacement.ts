@@ -4,21 +4,22 @@ import type { TerrainSample } from '../terrain/Lakes';
 import { Noise2D } from '../terrain/Noise';
 import { chunkOriginX, chunkOriginZ } from '../world/WorldGrid';
 import { hash2D } from '../world/Seed';
+import { getBdRoadLines } from '../roads/RoadLines';
 import { TREE_KIND_COUNT, TreeKind, type TreeChunkData } from './TreeTypes';
 
 const V = Config.vegetation.trees;
 
 /** [kind, weight] lists. APPROXIMATION: there is no forest-type data yet, so the mix only follows the map (hills = forest, plain = village groves). */
 const HILL_MIX: ReadonlyArray<readonly [number, number]> = [
-  [TreeKind.sal, 0.2], [TreeKind.segun, 0.18], [TreeKind.koroi, 0.1], [TreeKind.shimul, 0.06], [TreeKind.bot, 0.02],
+  [TreeKind.sal, 0.2], [TreeKind.segun, 0.18], [TreeKind.koroi, 0.1], [TreeKind.shimul, 0.06], [TreeKind.bot, 0.003],
   [TreeKind.broadleaf, 0.14], [TreeKind.slender, 0.08], [TreeKind.bamboo, 0.12], [TreeKind.gum, 0.04], [TreeKind.gum2, 0.03], [TreeKind.palmyra, 0.03],
 ];
 const VILLAGE_MIX: ReadonlyArray<readonly [number, number]> = [
   [TreeKind.coconut, 0.2], [TreeKind.datePalm, 0.08], [TreeKind.palmyra, 0.04], [TreeKind.banana, 0.14], [TreeKind.bamboo, 0.14],
-  [TreeKind.koroi, 0.08], [TreeKind.broadleaf, 0.12], [TreeKind.vase, 0.06], [TreeKind.oak, 0.03], [TreeKind.bot, 0.02], [TreeKind.shimul, 0.02], [TreeKind.krishnachura, 0.03], [TreeKind.slender, 0.04],
+  [TreeKind.koroi, 0.08], [TreeKind.broadleaf, 0.12], [TreeKind.vase, 0.06], [TreeKind.oak, 0.03], [TreeKind.bot, 0.003], [TreeKind.shimul, 0.02], [TreeKind.krishnachura, 0.03], [TreeKind.slender, 0.04],
 ];
 const PLAIN_MIX: ReadonlyArray<readonly [number, number]> = [
-  [TreeKind.palmyra, 0.2], [TreeKind.datePalm, 0.15], [TreeKind.broadleaf, 0.25], [TreeKind.koroi, 0.15], [TreeKind.bot, 0.05], [TreeKind.vase, 0.1], [TreeKind.coconut, 0.1],
+  [TreeKind.palmyra, 0.2], [TreeKind.datePalm, 0.15], [TreeKind.broadleaf, 0.25], [TreeKind.koroi, 0.15], [TreeKind.bot, 0.004], [TreeKind.vase, 0.1], [TreeKind.coconut, 0.1],
 ];
 
 function pick(mix: ReadonlyArray<readonly [number, number]>, u: number): number {
@@ -68,6 +69,7 @@ export class TreePlacer {
     const S = Config.world.chunkSize, cell = V.cellSize, n = Math.round(S / cell);
     const ox = chunkOriginX(cx), oz = chunkOriginZ(cz);
     const map = this.terrain.map, s = this.sample;
+    const roadLines = getBdRoadLines();
     const lists: number[][] = [];
     for (let k = 0; k < TREE_KIND_COUNT; k++) lists.push([]);
     let any = false;
@@ -80,6 +82,7 @@ export class TreePlacer {
         if (map && (map.land(wx, wz) < 0.9 || map.foreign(wx, wz) > 0.1 || map.sdf(wx, wz) < 30)) continue; // sea, beach edge, other country
         if (this.terrain.riverAt(wx, wz) > 0.03) continue;
         if (this.terrain.roadWeight(wx, wz) > 0.001) continue;
+        if (roadLines && roadLines.nearEdge(wx, wz, V.roadClear)) continue; // real roads: nothing on the road or within roadClear m of its edge
         const hill = this.terrain.hillAt(wx, wz);
         const forest = hill > V.hillMin;
         const grove = forest ? 1 : this.groveAt(wx, wz);

@@ -91,7 +91,9 @@ export class HUD {
       border: '2px solid rgba(255,255,255,0.7)',
       pointerEvents: 'none',
       zIndex: '10',
+      transition: 'opacity 0.6s',
     });
+    document.addEventListener('mousemove', () => { if (!this.locked) this.showPlay(); }); // mouse not captured: show the hint again for a moment
     this.play.innerHTML =
       '<svg viewBox="0 0 24 24" width="76" height="76"><path d="M9.5 7.5v9l7.5-4.5z" fill="#fff"/></svg>';
 
@@ -336,8 +338,21 @@ export class HUD {
   /** Mouse captured: crosshair; not captured: play icon. */
   setLocked(locked: boolean): void {
     this.locked = locked;
-    this.play.style.display = locked ? 'none' : 'block';
+    if (locked) {
+      if (this.playTimer !== undefined) window.clearTimeout(this.playTimer);
+      this.playTimer = undefined;
+      this.play.style.display = 'none';
+    } else this.showPlay();
     this.applyCross();
+  }
+
+  /** The play icon is only a short hint (it fades after 2.5 s, comes back when the mouse moves while the game is paused): it no longer stays on the screen all the time. */
+  private playTimer: number | undefined;
+  private showPlay(): void {
+    this.play.style.display = 'block';
+    this.play.style.opacity = '1';
+    if (this.playTimer !== undefined) window.clearTimeout(this.playTimer);
+    this.playTimer = window.setTimeout(() => { this.play.style.opacity = '0'; }, 2500);
   }
 
   setLoading(on: boolean): void {

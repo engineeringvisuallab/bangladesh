@@ -4,6 +4,7 @@ import { seabedFactor } from './SeaBed';
 import { BdMap, getBdMap } from './BdMap';
 import type { TerrainSample } from './Lakes';
 import { RoadNetwork } from '../roads';
+import { getBdRoadLines } from '../roads/RoadLines';
 
 /**
  * BANGLADESH terrain function (Step 1: real shape, rivers and sea from the BD_Map shapefiles, APPROXIMATE hills).
@@ -29,7 +30,7 @@ export class BdTerrain implements ElevationSource {
   private scratch: TerrainSample = { h: 0, water: NaN, fx: 0, fz: 0 };
   readonly map: BdMap | null;
   /** Flat roads (Step 2). */
-  readonly roads = new RoadNetwork();
+  readonly roads = new RoadNetwork(Config.roads.testRoads ? Config.roads.list : []);
 
   constructor(map: BdMap | null = getBdMap()) {
     this.map = map;
@@ -106,12 +107,15 @@ export class BdTerrain implements ElevationSource {
 
   /** 0..1 how much the point belongs to a road (1 = road surface, falls off over the shoulder). */
   roadWeight(x: number, z: number): number {
-    return this.roads.weightAt(x, z);
+    const t = this.roads.weightAt(x, z);
+    if (t >= 1) return 1;
+    const rl = getBdRoadLines(); // real roads (Step 2g): paved width + verge
+    return rl ? Math.max(t, rl.surfaceWeight(x, z)) : t;
   }
 
   /** Surface kind under (x, z): 0 natural ground, 1 asphalt, 2 gravel. */
   surfaceAt(x: number, z: number): number {
-    const w = this.roads.weightAt(x, z);
+    const w = this.roadWeight(x, z);
     return w >= 0.99 ? 1 : w > 0.05 ? 2 : 0;
   }
 

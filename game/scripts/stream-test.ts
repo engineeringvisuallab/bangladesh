@@ -17,8 +17,11 @@ import { gameToLatLon, setGeoOrigin } from '../src/geo/GameGeo';
 import { CoordHud } from '../src/ui/CoordHud';
 import { RoadLines, setBdRoadLines, type RoadLineFile } from '../src/roads/RoadLines';
 import { MiniMap } from '../src/ui/MiniMap';
+import { BridgePhysics } from '../src/roads/BridgePhysics';
 import { GrassAssets, GrassManager, GrassPlacer, GrassTileSource } from '../src/vegetation';
 import { GRASS_STRIDE } from '../src/vegetation/TreeTypes';
+
+Config.roads.testRoads = true; // the Step 2a / 2b tests below use the 7 hand-written Khulna roads (off in the game since Step 2g)
 
 // Bangladesh map rasters (public/data) - the same files the browser loads
 const dataDir = new URL('../public/data/', import.meta.url);
@@ -247,6 +250,86 @@ check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(
   }
   check(!!g && up > 0 && down === 0, `road chunk ribbon: ${up} triangles face up, ${down} face down, height ${posA ? posA.getY(0).toFixed(2) : '-'} m (terrain 3 + lift ${Config.roadLines.lift})`);
   check(rl.buildChunk(0, 140000 - 140000 % S + 100000, S, () => 0) === null, 'no road ribbon in an empty (sea) chunk');
+}
+
+// Step 2g: road surface (flat ribbon on the ground) + automatic bridges over water + bridge colliders
+{
+  const rl = new RoadLines(JSON.parse(readFileSync(new URL('bd_roads.json', dataDir), 'utf8')) as RoadLineFile, Config.roadLines);
+  setBdRoadLines(rl);
+  const T = world.terrain, sc = T.makeSample(), S = Config.world.chunkSize, SF = Config.roadLines.surface, B = SF.bridge;
+  rl.attachTerrain({ groundAt: (x, z) => T.heightAt(x, z), waterAt: (x, z) => { T.sample(x, z, sc); return !Number.isNaN(sc.water) && sc.h < sc.water ? sc.water : NaN; } });
+  const file = JSON.parse(readFileSync(new URL('bd_roads.json', dataDir), 'utf8')) as RoadLineFile;
+  const prim = file.lines.find((l) => l.c === 0)!;
+  const px = prim.p[0], pz = prim.p[1];
+  let wBad = 0, eBad = 0, wN = 0;
+  for (let i = 0; i < 4000; i++) { // random points round the first primary road vertex: weight / nearEdge agree with the nearest centre line
+    const x = px + ((i * 7919) % 6001) - 3000, z = pz + ((i * 104729) % 6001) - 3000, nr = rl.nearest(x, z, 40);
+    wN++;
+    if (nr === null) { if (rl.surfaceWeight(x, z) !== 0 || rl.nearEdge(x, z, 3)) wBad++; }
+    else if (nr.dist <= 1.5 && rl.surfaceWeight(x, z) < 0.999) wBad++;
+    if (nr !== null && nr.dist <= 1.5 && !rl.nearEdge(x, z, 3)) eBad++;
+  }
+  check(Math.abs(rl.surfaceWeight(px, pz) - 1) < 1e-6 && wBad === 0 && eBad === 0, `surface weight / nearEdge agree with the nearest centre line (${wN} points, ${wBad} + ${eBad} wrong)`);
+  // find a road that crosses the river: walk every non-trail line in 60 m steps until the water test says wet
+  let hit: { x: number; z: number } | null = null;
+  for (const l of file.lines) {
+    if (l.c === 3 || hit) continue;
+    let x = l.p[0], z = l.p[1];
+    for (let i = 2; i + 1 < l.p.length && !hit; i += 2) {
+      const dx = l.p[i], dz = l.p[i + 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 60));
+      for (let k = 0; k <= n; k++) { T.sample(x + (dx * k) / n, z + (dz * k) / n, sc); if (!Number.isNaN(sc.water) && sc.h < sc.water && sc.water > 0.5) { hit = { x: x + (dx * k) / n, z: z + (dz * k) / n }; break; } }
+      x += dx; z += dz;
+    }
+  }
+  check(!!hit, 'a road crosses the river somewhere');
+  if (hit) {
+    const cx0 = Math.floor(hit.x / S) * S, cz0 = Math.floor(hit.z / S) * S;
+    const t0 = performance.now();
+    let road = 0, deck = 0;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const r = rl.buildSurface(cx0 + a * S, cz0 + b * S, S, (x, z) => T.heightAt(x, z), 0); if (r.road) road++; if (r.bridge) deck++; }
+    const ms = performance.now() - t0;
+    check(rl.bridges.length > 0 && deck > 0 && road > 0, `bridge found at the river crossing (${rl.bridges.length} bridges, ${deck} chunks with a deck, ${road} with road surface, ${ms.toFixed(0)} ms for 25 chunks)`);
+    const br = rl.bridges.reduce((best, q) => Math.hypot(q.pts[0].x - hit!.x, q.pts[0].z - hit!.z) < Math.hypot(best.pts[0].x - hit!.x, best.pts[0].z - hit!.z) ? q : best);
+    let maxLvl = -Infinity, worstGrade = 0, under = 0;
+    for (let j = 0; j < br.pts.length; j++) {
+      const p = br.pts[j];
+      T.sample(p.x, p.z, sc);
+      if (!Number.isNaN(sc.water) && sc.h < sc.water) maxLvl = Math.max(maxLvl, sc.water);
+      if (p.y < T.heightAt(p.x, p.z) + SF.lift - 1e-3) under++;
+      if (j > 0 && p.y - T.heightAt(p.x, p.z) > 0.3 && br.pts[j - 1].y - T.heightAt(br.pts[j - 1].x, br.pts[j - 1].z) > 0.3) worstGrade = Math.max(worstGrade, Math.abs(p.y - br.pts[j - 1].y) / Math.max(0.01, Math.hypot(p.x - br.pts[j - 1].x, p.z - br.pts[j - 1].z))); // only the pieces that stand clear of the ground (a deck that hugs a steep hillside just follows it)
+    }
+    const mid = br.pts[Math.floor(br.pts.length / 2)];
+    check(maxLvl === -Infinity || mid.y >= maxLvl + B.clearance - 0.01, `deck is ${(mid.y - (maxLvl === -Infinity ? 0 : maxLvl)).toFixed(1)} m above the water (clearance ${B.clearance} m), ${br.pts.length} pieces`);
+    check(worstGrade <= B.maxGrade + 0.01 && under === 0, `ramps: steepest piece ${(worstGrade * 100).toFixed(1)} % (max ${B.maxGrade * 100} %), ${under} points under the ground`);
+    const bp = new BridgePhysics(physics, world.origin, () => rl);
+    bp.update(1, mid.x, mid.z);
+    const near = bp.activeCount;
+    bp.update(1, mid.x + 20000, mid.z);
+    check(near > 0 && bp.activeCount === 0, `bridge colliders: ${near} bodies near the deck, ${bp.activeCount} 20 km away`);
+    // a ball dropped on the middle of the deck must stay on it (collider works, nothing falls through to the river)
+    bp.update(1, mid.x, mid.z);
+    const R = physics.RAPIER, o = world.origin.origin;
+    const ball = physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(mid.x - o.x, mid.y + 3, mid.z - o.z));
+    physics.world.createCollider(R.ColliderDesc.ball(0.4), ball);
+    for (let i = 0; i < 180; i++) physics.step();
+    const by = ball.translation().y;
+    check(Math.abs(by - (mid.y + 0.4)) < 0.15, `a ball dropped on the deck rests on it (y ${by.toFixed(2)}, deck ${mid.y.toFixed(2)})`);
+    physics.world.removeRigidBody(ball);
+    bp.update(1, mid.x + 20000, mid.z);
+  }
+  // the surface ribbon faces up and follows the ground
+  const g0 = rl.buildSurface(Math.floor(px / S) * S, Math.floor(pz / S) * S, S, () => 3, 0);
+  const pos = g0.road?.getAttribute('position'), ix = g0.road?.getIndex();
+  let up = 0, dn = 0;
+  if (pos && ix) for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); const ny = (pos.getZ(b) - pos.getZ(a)) * (pos.getX(c) - pos.getX(a)) - (pos.getX(b) - pos.getX(a)) * (pos.getZ(c) - pos.getZ(a)); if (ny > 0) up++; else dn++; }
+  check(up > 0 && dn === 0, `road surface ribbon: ${up} triangles face up, ${dn} face down`);
+  // no trees on the road
+  const tp = new (await import('../src/vegetation/TreePlacement')).TreePlacer(T, Config.world.seed);
+  let onRoad = 0, nTrees = 0;
+  const cx = Math.floor(px / S), cz = Math.floor(pz / S);
+  const td = tp.place(cx, cz);
+  if (td) for (const arr of td) for (let i = 0; i + 5 < arr.length; i += 6) { nTrees++; if (rl.nearEdge(cx * S + arr[i], cz * S + arr[i + 2], 0.5)) onRoad++; }
+  check(onRoad === 0, `no trees on / at the edge of a road (${nTrees} trees in the chunk of a primary road, ${onRoad} too close)`);
 }
 
 // Step T2: horizon sea (flat sea beyond the chunks, from the map's sea mask) + offshore sea floor shape

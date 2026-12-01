@@ -58,7 +58,7 @@ export class MiniMap {
     c.stroke();
     // roads (hand-written test data)
     c.strokeStyle = '#2b2c30'; c.lineJoin = 'round'; c.lineCap = 'butt';
-    for (const r of Config.roads.list) {
+    for (const r of Config.roads.testRoads ? Config.roads.list : []) {
       c.lineWidth = Math.max(2, r.halfWidth * 2 * k);
       c.beginPath();
       r.pts.forEach(([x, z], i) => { const p = MiniMap.toPx(x, z, cx, cz); if (i === 0) c.moveTo(p.px, p.py); else c.lineTo(p.px, p.py); });

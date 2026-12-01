@@ -43,16 +43,16 @@ export const Config = {
       /** Placement grid (m): at most one tree per cell, jittered inside it. 500 / cellSize must be a whole number. */
       cellSize: 10,
       /** Chance of a tree per cell: open plain (outside villages), inside a village grove, on the hills (forest). Quality treeMul multiplies it. */
-      plainChance: 0.012,
-      villageChance: 0.22,
-      hillChance: 0.45,
+      plainChance: 0.06,
+      villageChance: 0.28,
+      hillChance: 0.5,
       /** Village groves: noise wavelength (m) and the share of the plain that is a grove. */
       villageScale: 260,
-      villageShare: 0.3,
+      villageShare: 0.5,
       /** Hills start where the map's hill height is above this (m). */
       hillMin: 25,
-      /** No trees within this distance (m) of a planned road (half width + shoulder is added). */
-      roadClear: 6,
+      /** No trees within this distance (m) of the EDGE of a road (the paved half width is added; the real roads and the test roads). */
+      roadClear: 4,
       /** Trunks are sunk this far (m) into the ground so coarse LOD terrain never leaves them floating. */
       sink: 0.15,
       /** Tree size multiplier on the plain (the placement scale 1 = a mature tree). */
@@ -146,9 +146,29 @@ export const Config = {
     startOn: false, lodLift: [0, 0.4, 1.5, 4] as number[],
     /** Labels: one every `labelSpacing` m along a line (at most `labelMax` in all), drawn within `labelDist` m, `labelLift` m above the ground. */
     labelSpacing: 1500, labelMax: 6000, labelDist: 4000, labelLift: 9,
+    /**
+     * ROAD SURFACE + AUTOMATIC BRIDGES (Step 2g, prototype): a flat asphalt ribbon laid on the ground along every real road (the terrain is NOT changed).
+     * Widths are ASSUMED (the shapefile has no width): half width (m) for Primary, Secondary, Other road, Trail (EVCity classes: R4 / R2 / collector).
+     * Wherever a road crosses water a bridge is built (ramps, flat deck, railings, piers, Rapier colliders).
+     */
+    surface: {
+      enabled: true,
+      halfWidth: [8, 4.5, 3.5, 2],
+      shoulder: 2.5,
+      step: 8,
+      lift: 0.06,
+      asphalt: [0.17, 0.17, 0.18] as [number, number, number],
+      lineCentre: [0.93, 0.9, 0.7] as [number, number, number],
+      lineEdge: [0.9, 0.9, 0.9] as [number, number, number],
+      concrete: [0.62, 0.62, 0.6] as [number, number, number],
+      linesFrom: 4,
+      bridge: { clearance: 5.5, maxGrade: 0.05, pad: 8, mergeGap: 40, minSpan: 12, thickness: 0.8, rail: 0.9, railW: 0.35, piece: 8, pierStep: 40, pierSize: 3, scanStep: 25 },
+    },
   },
   /** FLAT ROADS (Step 2): the list is hand-written test data; the road surface sits `lift` m above the plain. Roads must stay out of water. */
   roads: {
+    /** The 7 hand-written Khulna test roads of Step 2a / 2b. OFF since Step 2g: the real roads (roadLines.surface) replace them. */
+    testRoads: false,
     lift: 0.35,
     list: [
       // Khulna main road: straight, flat, north - south, 4 km, 14 m wide (2 lanes) + 4 m gravel shoulder each side

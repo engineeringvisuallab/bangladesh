@@ -15,6 +15,7 @@ import { GrassAssets, GrassManager, GrassTileSource, TreeAssets, TreeChunkBuilde
 import { Q } from '../core/Quality';
 import { getBdRoadLines } from '../roads/RoadLines';
 import { RoadLabels } from '../roads/RoadLabels';
+import { BridgePhysics } from '../roads/BridgePhysics';
 
 /** Live numbers for the optional debug overlay (F3). */
 export interface WorldStats {
@@ -49,6 +50,8 @@ export class WorldManager {
   readonly origin: FloatingOrigin;
   readonly terrain = new BdTerrain();
   readonly terrainPhysics: TerrainPhysics;
+  /** Colliders of the automatic bridge decks (Step 2g). */
+  readonly bridgePhysics: BridgePhysics;
   readonly water: WaterMaterial;
   /** Player / camera position in true world coordinates (updated every frame). */
   readonly playerWorld = new THREE.Vector3();
@@ -67,6 +70,10 @@ export class WorldManager {
   private roadMat = new THREE.MeshLambertMaterial({ color: 0x2a2b2e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   /** Real road centre lines (Step 2d): flat colour, no lighting, a little in front of the ground. */
   private lineMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  /** Real road surface (Step 2g): asphalt + lines as vertex colours, lit; bridge decks / railings / piers. */
+  private surfaceMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  private bridgeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private roadSc = this.terrain.makeSample();
   private dashMat = new THREE.MeshLambertMaterial({ color: 0xe8e8e0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   private farGround: THREE.Mesh;
   /** Flat sea beyond the loaded chunks (Step T2); null without a map or when switched off in Config.horizonSea. */
@@ -92,6 +99,11 @@ export class WorldManager {
     this.water = new WaterMaterial(sky);
     this.origin = new FloatingOrigin(this.root, bus);
     this.terrainPhysics = new TerrainPhysics(physics, this.origin, bus);
+    this.bridgePhysics = new BridgePhysics(physics, this.origin, () => getBdRoadLines());
+    getBdRoadLines()?.attachTerrain({ // the roads look for water crossings and ground heights through these two
+      groundAt: (x, z) => this.terrain.heightAt(x, z),
+      waterAt: (x, z) => { const s = this.roadSc; this.terrain.sample(x, z, s); return !Number.isNaN(s.water) && s.h < s.water ? s.water : NaN; },
+    });
 
     this.farGround = new THREE.Mesh(
       new THREE.PlaneGeometry(200_000, 200_000).rotateX(-Math.PI / 2),
@@ -183,6 +195,7 @@ export class WorldManager {
 
     this.stream(dt);
     this.terrainPhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
+    this.bridgePhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
 
     this.roadLabels?.update(dt, this.playerWorld.x, this.playerWorld.z);
     if (this.grass && this.grassAssets && this.grassSource) {
@@ -427,6 +440,9 @@ export class WorldManager {
 
     const rl = getBdRoadLines(); // real road centre lines (Step 2d), every LOD
     if (rl) {
+      const surf = rl.buildSurface(ox, oz, S, (x, z) => T.heightAt(x, z), lod, Config.roadLines.lodLift[lod] ?? 0); // road surface + automatic bridges (Step 2g)
+      if (surf.road) { const m = new THREE.Mesh(surf.road, this.surfaceMat); m.receiveShadow = true; group.add(m); geos.push(surf.road); }
+      if (surf.bridge) { const m = new THREE.Mesh(surf.bridge, this.bridgeMat); m.castShadow = lod === 0; m.receiveShadow = true; group.add(m); geos.push(surf.bridge); }
       const lg = rl.buildChunk(ox, oz, S, (x, z) => T.heightAt(x, z), Config.roadLines.lodLift[lod] ?? 0);
       if (lg) { group.add(new THREE.Mesh(lg, this.lineMat)); geos.push(lg); }
     }
@@ -501,6 +517,8 @@ export class WorldManager {
     this.grassAssets?.dispose();
     if (this.ground) this.ground.dispose(); else this.terrainMat.dispose();
     this.roadMat.dispose();
+    this.surfaceMat.dispose();
+    this.bridgeMat.dispose();
     this.dashMat.dispose();
     this.lineMat.dispose();
     if (this.horizonSea) { this.root.remove(this.horizonSea.mesh); this.horizonSea.dispose(); }

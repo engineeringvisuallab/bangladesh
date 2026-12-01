@@ -158,6 +158,8 @@ export const Config = {
     /** Ribbon width (m): metre, broad, dual gauge. */
     width: [3.0, 3.8, 4.6] as [number, number, number],
   },
+  /** BUS STOPS (Step 2h, prototype, from bd_busstops.json): pole + blue sign + small roof, built per cell near the player. */
+  busStops: { enabled: true, cell: 1000, loadRadius: 1500, unloadRadius: 2200, perFrame: 2 },
   /** REAL ROAD CENTRE LINES (Step 2d, from the BGD_roads shapefile): a thin ribbon on the ground, no road surface. `trails` = also draw the 350 'Trail' lines. */
   roadLines: {
     enabled: true, width: 3, lift: 0.25, step: 15, trails: false,

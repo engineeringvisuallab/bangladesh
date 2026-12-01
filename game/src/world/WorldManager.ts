@@ -19,6 +19,7 @@ import { RoadLabels } from '../roads/RoadLabels';
 import { BorderWall, getBdBorder } from './BorderWall';
 import { BridgePhysics } from '../roads/BridgePhysics';
 import { getBdRailLines } from '../rail/RailLines';
+import { getBdBusStops } from '../roads/BusStops';
 
 /** Live numbers for the optional debug overlay (F3). */
 export interface WorldStats {
@@ -119,6 +120,8 @@ export class WorldManager {
       const s = this.roadSc; this.terrain.sample(x, z, s);
       return !Number.isNaN(s.water) && s.h < s.water ? s.water : s.h;
     });
+
+    getBdBusStops()?.attachTerrain((x, z) => { const s = this.roadSc; this.terrain.sample(x, z, s); return !Number.isNaN(s.water) && s.h < s.water ? s.water : s.h; }); // bus stops (Step 2h) stand on the ground
 
     this.farGround = new THREE.Mesh(
       new THREE.PlaneGeometry(200_000, 200_000).rotateX(-Math.PI / 2),
@@ -221,6 +224,7 @@ export class WorldManager {
 
     this.roadLabels?.update(dt, this.playerWorld.x, this.playerWorld.z);
     getBdRailLines()?.update(this.playerWorld.x, this.playerWorld.z, this.root);
+    getBdBusStops()?.update(this.playerWorld.x, this.playerWorld.z, this.root);
     this.borderWall?.update(dt, this.playerWorld.x, this.playerWorld.z);
     if (this.grass && this.grassAssets && this.grassSource) {
       windGust.update(time);

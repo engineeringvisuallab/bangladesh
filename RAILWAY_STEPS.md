@@ -10,3 +10,6 @@ Order of steps. DONE = in this zip.
 - **R5 (later, only if asked)** - Trains / animation (OFF by default), railway crossings gates and signals.
 
 Rules: keep this file and `CHANGES_RAILWAYS.md` current; run `npm run typecheck`, `npm run build`, `npm run test:rail` after every step; keep all resource files inside the zip.
+
+## Related, not railway
+- **Bus stops 2h DONE (prototype)**: see `CHANGES_BUSSTOPS.md`. Next ideas: turn each stop toward the nearest road, show the stop name, real shelter model, bus terminals from a POI layer, street lamps / traffic signals from `roads_points`.

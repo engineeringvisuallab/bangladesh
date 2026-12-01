@@ -6,3 +6,4 @@ export { windGust } from './WindGust';
 export { TreeAssets } from './TreeAssets';
 export { TreeChunkBuilder, setTreeShadows } from './TreeChunkBuilder';
 export { TreePlacer } from './TreePlacement';
+export { TreePhysics } from './TreePhysics';

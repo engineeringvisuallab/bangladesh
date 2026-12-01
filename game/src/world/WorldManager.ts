@@ -11,7 +11,8 @@ import { LOAD_DISTANCE, selectLod } from './LOD';
 import { Seed } from './Seed';
 import { chunkKey, chunkName, chunkOriginX, chunkOriginZ, distanceToChunk, playableOvershoot, worldToChunkCoord } from './WorldGrid';
 import { maxAltitude } from './MapLimit';
-import { GrassAssets, GrassManager, GrassTileSource, TreeAssets, TreeChunkBuilder, TreePlacer, windGust } from '../vegetation';
+import { GrassAssets, GrassManager, GrassTileSource, TreeAssets, TreeChunkBuilder, TreePhysics, TreePlacer, windGust } from '../vegetation';
+import type { TreeChunkData } from '../vegetation/TreeTypes';
 import { Q } from '../core/Quality';
 import { getBdRoadLines } from '../roads/RoadLines';
 import { RoadLabels } from '../roads/RoadLabels';
@@ -52,6 +53,8 @@ export class WorldManager {
   readonly terrainPhysics: TerrainPhysics;
   /** Colliders of the automatic bridge decks (Step 2g). */
   readonly bridgePhysics: BridgePhysics;
+  /** Solid tree trunks (Rapier cylinders near the player). */
+  readonly treePhysics: TreePhysics;
   readonly water: WaterMaterial;
   /** Player / camera position in true world coordinates (updated every frame). */
   readonly playerWorld = new THREE.Vector3();
@@ -102,6 +105,7 @@ export class WorldManager {
     this.origin = new FloatingOrigin(this.root, bus);
     this.terrainPhysics = new TerrainPhysics(physics, this.origin, bus);
     this.bridgePhysics = new BridgePhysics(physics, this.origin, () => getBdRoadLines());
+    this.treePhysics = new TreePhysics(physics, this.origin, bus);
     getBdRoadLines()?.attachTerrain({ // the roads look for water crossings and ground heights through these two
       groundAt: (x, z) => this.terrain.heightAt(x, z),
       waterAt: (x, z) => { const s = this.roadSc; this.terrain.sample(x, z, s); return !Number.isNaN(s.water) && s.h < s.water ? s.water : NaN; },
@@ -198,6 +202,7 @@ export class WorldManager {
     this.stream(dt);
     this.terrainPhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
     this.bridgePhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
+    this.treePhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
 
     this.roadLabels?.update(dt, this.playerWorld.x, this.playerWorld.z);
     if (this.grass && this.grassAssets && this.grassSource) {
@@ -450,15 +455,17 @@ export class WorldManager {
     }
 
     let trees: THREE.Group | null = null;
+    let treeData: TreeChunkData | null = null;
     if (this.treePlacer && this.treeBuilder && lod <= Q.treeMaxLod) { // trees (Step T3b): detailed models at LOD 0, simple ones at LOD 1
-      trees = this.treeBuilder.build(this.treePlacer.place(cx, cz), lod);
+      treeData = this.treePlacer.place(cx, cz);
+      trees = this.treeBuilder.build(treeData, lod);
       if (trees) group.add(trees);
     }
 
     this.root.add(group);
     this.chunks.set(key, { cx, cz, lod, group, geos, trees });
     this.builtTotal++;
-    this.bus.emit('chunk:loaded', { key, cx, cz, lod, vertsPerSide: n, heights });
+    this.bus.emit('chunk:loaded', { key, cx, cz, lod, vertsPerSide: n, heights, trees: treeData });
   }
 
   /** Per-vertex ground colour: green fields, mud at the water's edge, sand on the beach, forest and rock on the hills, sea floor under the sea. */
@@ -512,6 +519,7 @@ export class WorldManager {
 
   dispose(): void {
     for (const key of [...this.chunks.keys()]) this.unload(key);
+    this.treePhysics.dispose();
     this.roadLabels?.dispose();
     this.grass?.dispose();
     this.treeAssets?.dispose();

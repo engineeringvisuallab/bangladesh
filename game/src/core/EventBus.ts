@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { TreeChunkData } from '../vegetation/TreeTypes';
 
 
 /** All events in the engine. Add new ones here when a new stage needs them. */
@@ -6,7 +7,7 @@ export interface EngineEvents {
   'engine:ready': undefined;
   /** Floating origin moved. Everything that stores local coordinates (physics!) must shift by (-dx, -dz). */
   'origin:shift': { dx: number; dz: number; origin: THREE.Vector3 };
-  'chunk:loaded': { key: string; cx: number; cz: number; lod: number; vertsPerSide: number; heights: Float32Array };
+  'chunk:loaded': { key: string; cx: number; cz: number; lod: number; vertsPerSide: number; heights: Float32Array; trees?: TreeChunkData | null };
   'chunk:unloaded': { key: string; cx: number; cz: number };
   'camera:locked': { locked: boolean };
   /** STAGE 14 / 5B.2: the player or a vehicle starts touching a train car (no damage yet). */

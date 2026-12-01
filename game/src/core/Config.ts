@@ -57,6 +57,8 @@ export const Config = {
       roadClear: 4,
       /** Trunks are sunk this far (m) into the ground so coarse LOD terrain never leaves them floating. */
       sink: 0.15,
+      /** SOLID TREES (Rapier cylinders from TREE_TRUNK x scale): made for trees within `collideRadius` m of the player, removed beyond `collideKeep`; one body per `collideCell` m square, at most `collideBuildPerTick` squares per physics update (5 Hz). Only trunks thinner than `passRadius` m or lower than `passHeight` m (undergrowth) are walk-through. */
+      collideRadius: 50, collideKeep: 70, collideCell: 50, collideBuildPerTick: 8, passRadius: 0.05, passHeight: 0.6,
       /** Tree size multiplier on the plain (the placement scale 1 = a mature tree). */
       plainSize: [0.7, 1.15] as [number, number],
       hillSize: [0.8, 1.4] as [number, number],

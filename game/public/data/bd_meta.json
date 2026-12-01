@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "cell": 250.0,
+ "cols": 2020,
+ "rows": 2800,
+ "x0": -165087.8053294822,
+ "z0": -442464.62272678455,
+ "originUtm46N": [
+  145087.8053294822,
+  2529535.3772732154
+ ],
+ "hillStepM": 5,
+ "sdfStepM": 20,
+ "coastStepM": 100,
+ "note": "Hill zones are approximate (no DEM). Rivers from Major_River only."
+}

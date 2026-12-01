@@ -13,12 +13,17 @@ export const Config = {
     maxAltitude: 1500,
   },
   terrain: {
-    /** Water level of the test plain (m). Real water surfaces come from the river / water-body data. */
+    /** Sea level (m). */
     seaLevel: 0,
     skirtDepth: 4,
-    /** Test plain: very low relief like the Bengal delta (peak-to-peak ~ 3 m). Replaced by DEM data. */
-    reliefAmp: 1.4,
-    baseHeight: 6,
+    /** Tiny ground relief on the plain (m, peak). */
+    reliefAmp: 0.8,
+    /** Delta plain: height at Khulna, rise per km towards the north, lowest / highest value (m). Approximate, no DEM yet. */
+    plainBase: 3.2, plainSlopePerKm: 0.085, plainMin: 1.2, plainMax: 60,
+    /** Sea floor: depth at the coast (m), slope (m per m offshore), distance after which it stays flat (m). */
+    seabedMin: 0.6, seabedSlope: 0.0035, seabedFarM: 12_000,
+    /** Rivers: water surface = min(plain * riverLevelFactor, distance from coast * riverLevelPerM); bank depth under the surface (m), extra depth in the middle (m), flow towards the south (m/s). */
+    riverLevelFactor: 0.55, riverLevelPerM: 0.0003, riverBank: 1.0, riverDepth: 5.0, riverFlow: 0.7,
   },
   /** Draw / unload distances (m) of the streaming system (master prompt section 4). The last one is the load radius; beyond it detail is unloaded. */
   people: {

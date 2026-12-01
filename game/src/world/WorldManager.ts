@@ -3,7 +3,6 @@ import { Config } from '../core/Config';
 import type { Bus } from '../core/EventBus';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { BdTerrain, TerrainPhysics } from '../terrain';
-import { TEST_ROAD } from '../terrain/BdTerrain';
 import { WaterMaterial, type SkyUniforms } from '../water';
 import { FloatingOrigin } from './FloatingOrigin';
 import { LOAD_DISTANCE, selectLod } from './LOD';
@@ -55,8 +54,6 @@ export class WorldManager {
   private sampleScratch = this.terrain.makeSample();
   private clampTmp = { x: 0, z: 0 };
   private terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  private roadMat = new THREE.MeshLambertMaterial({ color: 0x2a2b2e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  private dashMat = new THREE.MeshLambertMaterial({ color: 0xe8e8e0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   private farGround: THREE.Mesh;
   private builtTotal = 0;
   private disposedTotal = 0;
@@ -73,7 +70,7 @@ export class WorldManager {
       new THREE.PlaneGeometry(200_000, 200_000).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x4d6b2e }),
     );
-    this.farGround.position.y = 2.8;
+    this.farGround.position.y = 0;
     this.farGround.frustumCulled = false;
     this.farGround.name = 'FarGround';
     scene.add(this.farGround);
@@ -110,7 +107,11 @@ export class WorldManager {
     this.speed = this.vel.length();
 
     this.water.update(time, this.origin.origin.x, this.origin.origin.z);
-    this.farGround.position.set(camera.position.x, 2.8, camera.position.z); // scene space (outside the floating root), follows the camera
+    // far horizon: flat plane just under the ground (green) or at the sea surface (blue) where the camera is; replaced by a real horizon sea later
+    const gh = this.terrain.heightAt(this.playerWorld.x, this.playerWorld.z);
+    const overSea = gh < -0.3;
+    (this.farGround.material as THREE.MeshBasicMaterial).color.setHex(overSea ? 0x2c5b7a : 0x4d6b2e);
+    this.farGround.position.set(camera.position.x, overSea ? -0.15 : gh - 3, camera.position.z); // scene space (outside the floating root), follows the camera
 
     this.stream(dt);
     this.terrainPhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
@@ -262,7 +263,7 @@ export class WorldManager {
         nor[i * 3] = nx / l; nor[i * 3 + 1] = ny / l; nor[i * 3 + 2] = nz / l;
         const wx = ox + ix * step, wz = oz + iz * step;
         this.colour(wx, wz, h, waterAt[i], col, i * 3);
-        if (!Number.isNaN(waterAt[i]) || h < 3.6) hasWater = true;
+        if (!Number.isNaN(waterAt[i])) hasWater = true;
       }
     }
     // skirts: duplicate the border vertices lower down, so a LOD / chunk seam never shows the sky
@@ -322,35 +323,26 @@ export class WorldManager {
       }
     }
 
-    if (lod <= 2) { // test highway ribbon (replaced by the road network, step B4)
-      const rg = this.buildTestRoad(cx, oz, S, T);
-      if (rg) {
-        const rm = new THREE.Mesh(rg.road, this.roadMat);
-        rm.receiveShadow = true;
-        group.add(rm);
-        geos.push(rg.road);
-        if (lod <= 1) {
-          const dm = new THREE.Mesh(rg.dash, this.dashMat);
-          group.add(dm);
-          geos.push(rg.dash);
-        }
-      }
-    }
-
     this.root.add(group);
     this.chunks.set(key, { cx, cz, lod, group, geos });
     this.builtTotal++;
     this.bus.emit('chunk:loaded', { key, cx, cz, lod, vertsPerSide: n, heights });
   }
 
-  /** Per-vertex ground colour: grass with patches of soil, mud at the water's edge. */
+  /** Per-vertex ground colour: green fields, mud at the water's edge, sand on the beach, forest and rock on the hills, sea floor under the sea. */
   private colour(wx: number, wz: number, h: number, water: number, out: Float32Array, o: number): void {
     const t = 0.5 + 0.5 * Math.sin(wx * 0.013) * Math.cos(wz * 0.017) + 0.25 * Math.sin(wx * 0.071 + wz * 0.053);
     const k = Math.min(1, Math.max(0, t));
     let r = 0.27 + 0.09 * k, g = 0.43 + 0.1 * k, b = 0.16 + 0.04 * k; // green fields
-    const mud = h < 4.4 || !Number.isNaN(water);
-    if (mud) { r = 0.36; g = 0.31; b = 0.2; }
-    else if (k > 0.82) { r = 0.42; g = 0.36; b = 0.22; } // dry soil patches
+    const T = this.terrain;
+    const hill = T.hillAt(wx, wz);
+    if (h < -0.3) { r = 0.30; g = 0.27; b = 0.2; } // sea floor (seen through the water)
+    else if (h < 0.7 && Number.isNaN(water)) { r = 0.62; g = 0.57; b = 0.42; } // beach
+    else if (!Number.isNaN(water) || T.riverAt(wx, wz) > 0.04) { r = 0.36; g = 0.31; b = 0.2; } // river bed and banks
+    else if (hill > 30) { // hills: forest, rock higher up
+      const rock = Math.min(1, Math.max(0, (hill - 350) / 350));
+      r = 0.15 + 0.07 * k + 0.2 * rock; g = 0.31 + 0.05 * k - 0.04 * rock; b = 0.12 + 0.03 * k + 0.06 * rock;
+    } else if (k > 0.82) { r = 0.42; g = 0.36; b = 0.22; } // dry soil patches
     out[o] = r; out[o + 1] = g; out[o + 2] = b;
   }
 
@@ -386,48 +378,9 @@ export class WorldManager {
     return g;
   }
 
-  private buildTestRoad(cx: number, oz: number, S: number, T: BdTerrain): { road: THREE.BufferGeometry; dash: THREE.BufferGeometry } | null {
-    const R = TEST_ROAD;
-    if (Math.floor(R.x / S) !== cx) return null; // the road lies fully inside the chunk column that contains x = R.x
-    const x0 = R.x - chunkOriginX(cx), hw = R.halfWidth;
-    const seg = 4, nSeg = Math.round(S / seg);
-    const rp: number[] = [], ri: number[] = [];
-    const dp: number[] = [], di: number[] = [];
-    for (let k = 0; k <= nSeg; k++) {
-      const lz = k * seg, wz = oz + lz;
-      if (wz < R.z0 || wz > R.z1) continue;
-      const y = T.heightAt(R.x, wz) + 0.04;
-      rp.push(x0 - hw, y, lz, x0 + hw, y, lz);
-      const v = rp.length / 3;
-      if (v >= 4) ri.push(v - 4, v - 2, v - 3, v - 3, v - 2, v - 1);
-    }
-    if (rp.length < 12) return null;
-    for (let k = 0; k < nSeg; k += 3) { // dashes: 12 m period (4 m segments x 3), 6 m long
-      const lz = k * seg, wz = oz + lz;
-      if (wz < R.z0 || wz + 8 > R.z1) continue;
-      const y0 = T.heightAt(R.x, wz) + 0.07, y1 = T.heightAt(R.x, wz + 6) + 0.07;
-      const b = dp.length / 3;
-      dp.push(x0 - 0.15, y0, lz, x0 + 0.15, y0, lz, x0 - 0.15, y1, lz + 6, x0 + 0.15, y1, lz + 6);
-      di.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
-    }
-    const mk = (p: number[], i: number[]): THREE.BufferGeometry => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-      const nn: number[] = [];
-      for (let k = 0; k < p.length / 3; k++) nn.push(0, 1, 0);
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3));
-      g.setIndex(i);
-      g.computeBoundingSphere();
-      return g;
-    };
-    return { road: mk(rp, ri), dash: mk(dp.length ? dp : [0, 0, 0, 0, 0, 0, 0, 0, 0], di.length ? di : [0, 0, 0]) };
-  }
-
   dispose(): void {
     for (const key of [...this.chunks.keys()]) this.unload(key);
     this.terrainMat.dispose();
-    this.roadMat.dispose();
-    this.dashMat.dispose();
     this.farGround.geometry.dispose();
     (this.farGround.material as THREE.Material).dispose();
     this.scene.remove(this.farGround);

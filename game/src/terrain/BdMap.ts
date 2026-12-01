@@ -1,0 +1,48 @@
+/**
+ * BANGLADESH MAP RASTERS (Step 1). Two small PNGs made offline by tools/preprocess/make_bd_terrain.py from the BD_Map shapefiles:
+ *   bd_a.png  R land coverage, G river / water coverage, B playable signed distance (128 = edge, sdfStepM per step, > 128 inside)
+ *   bd_b.png  R hill height (hillStepM per step), G signed coast distance (128 = coast, > 128 = sea side), B 255 = foreign land
+ * Cell = 250 m, north-up. Game coordinates: x east, z south, (0, 0) = Khulna. All lookups are bilinear.
+ */
+export interface BdMeta {
+  cell: number; cols: number; rows: number;
+  /** Game coordinates of the raster's top-left corner. */
+  x0: number; z0: number;
+  hillStepM: number; sdfStepM: number; coastStepM: number;
+}
+
+type Px = Uint8Array | Uint8ClampedArray;
+
+export class BdMap {
+  /** `a`, `b` = RGBA pixels (4 bytes per pixel) of bd_a.png / bd_b.png. */
+  constructor(readonly meta: BdMeta, private a: Px, private b: Px) {}
+
+  private bil(d: Px, ch: number, x: number, z: number): number {
+    const m = this.meta;
+    let u = (x - m.x0) / m.cell - 0.5, v = (z - m.z0) / m.cell - 0.5;
+    const um = m.cols - 1.001, vm = m.rows - 1.001;
+    u = u < 0 ? 0 : u > um ? um : u;
+    v = v < 0 ? 0 : v > vm ? vm : v;
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const w = m.cols * 4, o = j * w + i * 4 + ch;
+    const p = d[o], q = d[o + 4], r = d[o + w], s = d[o + w + 4];
+    return (p + (q - p) * fu) * (1 - fv) + (r + (s - r) * fu) * fv;
+  }
+
+  /** 0..1 how much of the point is Bangladesh land. */
+  land(x: number, z: number): number { return this.bil(this.a, 0, x, z) / 255; }
+  /** 0..1 river / water coverage. */
+  river(x: number, z: number): number { return this.bil(this.a, 1, x, z) / 255; }
+  /** Metres inside (+) / outside (-) the playable area. Saturates at about -2.5 km far outside. */
+  sdf(x: number, z: number): number { return (this.bil(this.a, 2, x, z) - 128) * this.meta.sdfStepM; }
+  /** Hill height above the plain (m), approximate. */
+  hill(x: number, z: number): number { return this.bil(this.b, 0, x, z) * this.meta.hillStepM; }
+  /** Signed distance to the coast (m): > 0 on the sea side, < 0 inland. */
+  coast(x: number, z: number): number { return (this.bil(this.b, 1, x, z) - 128) * this.meta.coastStepM; }
+  /** 0..1 foreign land (outside Bangladesh). */
+  foreign(x: number, z: number): number { return this.bil(this.b, 2, x, z) / 255; }
+}
+
+let current: BdMap | null = null;
+export function setBdMap(m: BdMap | null): void { current = m; }
+export function getBdMap(): BdMap | null { return current; }

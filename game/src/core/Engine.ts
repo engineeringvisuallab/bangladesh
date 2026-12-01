@@ -27,6 +27,7 @@ import { bindVisibility } from './Lifecycle';
 import { HUD } from '../ui/HUD';
 import { Subtitles } from '../ui/Subtitles';
 import { WorldManager } from '../world/WorldManager';
+import { loadBdMap, setBdMap } from '../terrain';
 import { Config } from './Config';
 import { EventBus, type Bus, type EngineEvents } from './EventBus';
 import { GameLoop } from './GameLoop';
@@ -40,7 +41,8 @@ export interface EnginePrep {
 }
 
 /** Where the player starts in the test area: beside the test highway, looking south along it. */
-const START = { x: 232, z: 20 };
+/** Start: the centre of the Khulna ROW layer (game origin). */
+const START = { x: 0, z: 0 };
 
 const SUMMON_COOLDOWN_MS = 20_000;
 
@@ -96,6 +98,8 @@ export class Engine {
   static async create(container: HTMLElement, prep: EnginePrep = Engine.prepare()): Promise<Engine> {
     const [physics] = await prep.ready;
     bootMark('physics ready');
+    setBdMap(await loadBdMap()); // Bangladesh map rasters (land, rivers, hills): the terrain is built from them
+    bootMark('map loaded');
     return new Engine(container, prep.bus, physics);
   }
 
@@ -224,7 +228,7 @@ export class Engine {
     const fleet = [SEDAN, JEEP, AUTO, RICKSHAW, BUS];
     fleet.forEach((spec, i) => {
       const z = START.z - 12 + i * 11;
-      this.vehicles.summon(spec, 268, z, Math.PI);
+      this.vehicles.summon(spec, START.x + 36, z, Math.PI);
     });
   }
 

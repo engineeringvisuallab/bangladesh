@@ -1,130 +1,98 @@
 import { Config } from '../core/Config';
 import { Noise2D } from './Noise';
+import { BdMap, getBdMap } from './BdMap';
 import type { TerrainSample } from './Lakes';
 
 /**
- * BANGLADESH terrain function (placeholder, replaceable).
+ * BANGLADESH terrain function (Step 1: real shape, rivers and sea from the BD_Map shapefiles, APPROXIMATE hills).
  *
- * `heightAt(x, z)` / `sample(x, z, out)` are the ONLY entry points the player, vehicles, cameras, physics and chunk builder use.
- * Today the ground is a procedural low-relief delta plain (a few metres of relief, a test river, a test lake, a test highway),
- * so every system can be tested. When the real data arrives (see PROJECT_STEPS.md, steps B2-B4), swap the three SOURCES below
- * for DEM sampling + river / water-body polygons + the road graph. Nothing else in the game has to change.
+ * `heightAt(x, z)` / `sample(x, z, out)` stay the ONLY entry points the player, vehicles, cameras, physics and chunk builder use.
+ * Ground = low delta plain (rises slowly towards the north) + approximate hill zones (Chattogram / Cox's Bazar / CHT, Sylhet) + tiny relief.
+ * Rivers (Major_River) are carved into it with a water surface; outside the coast is sea with a gently sloping seabed.
+ * Foreign land beyond the border is drawn as plain ground (the playable wall keeps the player inside).
+ * There is NO elevation data yet: hills are generic zones, not surveyed heights. Real DEM later replaces `map.hill()`.
  */
 export interface ElevationSource {
   /** Ground height in metres at game coordinates (x east, z south). */
   heightAt(x: number, z: number): number;
 }
 
-export interface WaterBody {
-  /** Water surface height at (x, z) if this body covers the point (ground is carved below it), else NaN. */
-  levelAt(x: number, z: number): number;
-  /** How much the ground is lowered at (x, z) (m, >= 0). */
-  carveAt(x: number, z: number): number;
-  /** Flow velocity at (x, z), written to out (m/s). */
-  flowAt(x: number, z: number, out: { fx: number; fz: number }): void;
-}
-
-/** Test highway: straight N-S road at x = ROAD_X. Replaced by the road network. */
-export const TEST_ROAD = { x: 250, halfWidth: 7, shoulder: 4, z0: -9000, z1: 9000 };
-
-const WATER_LEVEL = 3.2;
-
-/** Meandering test river east of the spawn. */
-class TestRiver implements WaterBody {
-  centreX(z: number): number { return 900 + 160 * Math.sin(z / 900) + 60 * Math.sin(z / 310 + 1.3); }
-  private dist(x: number, z: number): number { return Math.abs(x - this.centreX(z)); }
-  private width(z: number): number { return 48 + 14 * Math.sin(z / 1300 + 0.6); }
-  levelAt(x: number, z: number): number {
-    return this.dist(x, z) < this.width(z) ? WATER_LEVEL : NaN;
-  }
-  carveAt(x: number, z: number): number {
-    const w = this.width(z), d = this.dist(x, z);
-    const reach = w * 1.8;
-    if (d >= reach) return 0;
-    const t = 1 - d / reach;
-    return 7.5 * t * t * (3 - 2 * t);
-  }
-  flowAt(x: number, z: number, out: { fx: number; fz: number }): void {
-    const d = this.dist(x, z), w = this.width(z);
-    if (d > w) { out.fx = 0; out.fz = 0; return; }
-    const slope = (this.centreX(z + 1) - this.centreX(z - 1)) / 2;
-    const k = 0.9 / Math.hypot(slope, 1);
-    out.fx = slope * k; out.fz = k;
-  }
-}
-
-/** Round test lake with a swimmable depth. */
-class TestLake implements WaterBody {
-  constructor(private cx: number, private cz: number, private r: number) {}
-  levelAt(x: number, z: number): number { return Math.hypot(x - this.cx, z - this.cz) < this.r ? WATER_LEVEL : NaN; }
-  carveAt(x: number, z: number): number {
-    const d = Math.hypot(x - this.cx, z - this.cz), reach = this.r * 1.5;
-    if (d >= reach) return 0;
-    const t = 1 - d / reach;
-    return 6.5 * t * t * (3 - 2 * t);
-  }
-  flowAt(_x: number, _z: number, out: { fx: number; fz: number }): void { out.fx = 0; out.fz = 0; }
-}
+const sm = (a: number, b: number, x: number): number => {
+  const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a);
+  return t * t * (3 - 2 * t);
+};
 
 export class BdTerrain implements ElevationSource {
   private noise = new Noise2D(Config.world.seed);
-  readonly waters: WaterBody[] = [new TestRiver(), new TestLake(-1300, 1000, 240), new TestLake(-300, -2100, 130)];
   private scratch: TerrainSample = { h: 0, water: NaN, fx: 0, fz: 0 };
-  private flow = { fx: 0, fz: 0 };
+  readonly map: BdMap | null;
+
+  constructor(map: BdMap | null = getBdMap()) {
+    this.map = map;
+  }
 
   makeSample(): TerrainSample {
     return { h: 0, water: NaN, fx: 0, fz: 0 };
   }
 
-  /** Natural ground before water carving and roads (replace with DEM sampling). */
-  private natural(x: number, z: number): number {
+  /** Height of the delta plain (m) at game z (north is -z): very gently higher towards the north. */
+  plainAt(z: number): number {
     const T = Config.terrain;
-    const n = this.noise.noise(x / 700, z / 700) * 0.65 + this.noise.noise(x / 160, z / 160) * 0.25 + this.noise.noise(x / 40, z / 40) * 0.1;
-    return T.baseHeight + n * T.reliefAmp;
+    const h = T.plainBase + T.plainSlopePerKm * (-z / 1000);
+    return h < T.plainMin ? T.plainMin : h > T.plainMax ? T.plainMax : h;
   }
 
-  /** 0..1 how much the point belongs to the test highway (1 = road surface, falls off over the shoulder). */
-  roadWeight(x: number, z: number): number {
-    const R = TEST_ROAD;
-    if (z < R.z0 || z > R.z1) return 0;
-    const d = Math.abs(x - R.x);
-    if (d <= R.halfWidth) return 1;
-    if (d >= R.halfWidth + R.shoulder) return 0;
-    return 1 - (d - R.halfWidth) / R.shoulder;
+  /** River / water-body coverage 0..1 (colour and gameplay hints). */
+  riverAt(x: number, z: number): number {
+    return this.map ? this.map.river(x, z) : 0;
   }
 
-  /** Centre-line dash on the test road (colour only). */
-  roadDash(x: number, z: number): boolean {
-    return Math.abs(x - TEST_ROAD.x) < 0.15 && ((z % 12) + 12) % 12 < 6;
+  /** Approximate hill height above the plain (m). */
+  hillAt(x: number, z: number): number {
+    return this.map ? this.map.hill(x, z) : 0;
   }
 
   sample(x: number, z: number, out: TerrainSample): void {
-    let h = this.natural(x, z);
-    let water = NaN;
+    const T = Config.terrain, m = this.map;
     out.fx = 0; out.fz = 0;
-    for (const w of this.waters) {
-      const c = w.carveAt(x, z);
-      if (c > 0) h -= c;
-      const lv = w.levelAt(x, z);
-      if (!Number.isNaN(lv)) {
-        water = lv;
-        w.flowAt(x, z, this.flow);
-        out.fx = this.flow.fx; out.fz = this.flow.fz;
-      }
+    const plain = this.plainAt(z);
+    if (!m) { out.h = plain; out.water = NaN; return; }
+
+    const landish = Math.max(m.land(x, z), m.foreign(x, z));
+    const t = sm(0.3, 0.7, landish);
+    const coast = m.coast(x, z); // > 0 sea side, < 0 inland
+
+    // land
+    let landH = plain;
+    if (t > 0) {
+      const hill = m.hill(x, z);
+      const n = this.noise.noise(x / 700, z / 700) * 0.65 + this.noise.noise(x / 160, z / 160) * 0.25 + this.noise.noise(x / 40, z / 40) * 0.1;
+      landH += hill + n * T.reliefAmp;
+      if (hill > 20) landH += this.noise.noise(x / 90, z / 90) * Math.min(8, hill * 0.05);
     }
-    const rw = this.roadWeight(x, z);
-    if (rw > 0) {
-      const roadH = Config.terrain.baseHeight + 0.35; // road sits a little above the plain; the shoulder blends down to the natural ground
-      h = h + (roadH - h) * rw * rw * (3 - 2 * rw);
+    // sea floor: slopes gently away from the coast
+    const seaH = -(T.seabedMin + Math.min(coast > 0 ? coast : 0, T.seabedFarM) * T.seabedSlope);
+    let h = seaH + (landH - seaH) * t;
+    let water = NaN;
+
+    // rivers
+    const r = m.river(x, z) * sm(0, 0.25, landish);
+    if (r > 0.02) {
+      const din = coast < 0 ? -coast : 0;
+      const lvl = Math.min(plain * T.riverLevelFactor, din * T.riverLevelPerM);
+      const bed = lvl - T.riverBank - T.riverDepth * sm(0.5, 1, r);
+      const k = sm(0.12, 0.8, r);
+      if (bed < h) h += (bed - h) * k;
+      if (r > 0.1 && h < lvl) { water = lvl; out.fz = T.riverFlow; }
     }
+    if (Number.isNaN(water) && h < T.seaLevel) water = T.seaLevel;
     out.h = h;
     out.water = water;
   }
 
-  /** Surface kind under (x, z): 0 natural ground, 1 asphalt, 2 gravel. Real road data replaces this (step B4). */
-  surfaceAt(x: number, z: number): number {
-    const w = this.roadWeight(x, z);
-    return w >= 0.99 ? 1 : w > 0.05 ? 2 : 0;
+  /** Surface kind under (x, z): 0 natural ground, 1 asphalt, 2 gravel. Roads come in Step 2. */
+  surfaceAt(_x: number, _z: number): number {
+    return 0;
   }
 
   heightAt(x: number, z: number): number {

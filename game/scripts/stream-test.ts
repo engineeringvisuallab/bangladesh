@@ -7,7 +7,15 @@ import { EventBus, type EngineEvents } from '../src/core/EventBus';
 import { PhysicsWorld } from '../src/physics/PhysicsWorld';
 import { WorldManager } from '../src/world/WorldManager';
 import { Config } from '../src/core/Config';
-import { chunkName } from '../src/world/WorldGrid';
+import { chunkName, insidePlayable } from '../src/world/WorldGrid';
+import { BdMap, setBdMap, type BdMeta } from '../src/terrain/BdMap';
+import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
+
+// Bangladesh map rasters (public/data) - the same files the browser loads
+const dataDir = new URL('../public/data/', import.meta.url);
+const meta = JSON.parse(readFileSync(new URL('bd_meta.json', dataDir), 'utf8')) as BdMeta;
+setBdMap(new BdMap(meta, PNG.sync.read(readFileSync(new URL('bd_a.png', dataDir))).data, PNG.sync.read(readFileSync(new URL('bd_b.png', dataDir))).data));
 
 const bus = new EventBus<EngineEvents>();
 const physics = await PhysicsWorld.create(bus);
@@ -15,7 +23,7 @@ const sky = { uHorizon: { value: new THREE.Color() }, uZenith: { value: new THRE
 const scene = new THREE.Scene();
 const world = new WorldManager(scene, bus, physics, sky);
 const cam = new THREE.PerspectiveCamera();
-cam.position.set(232, 12, 20);
+cam.position.set(0, 12, 0);
 
 let fail = 0;
 const check = (ok: boolean, msg: string): void => { if (!ok) { fail++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
@@ -38,7 +46,7 @@ check(world.readyChunks === 9, `9 chunks around the start are built (${world.rea
 const maxActive = (2 * Math.ceil(1000 / Config.world.chunkSize * 1.12) + 2) ** 2;
 check(s0.active > 9 && s0.active <= maxActive, `active chunks bounded (${s0.active} <= ${maxActive})`);
 
-// 2. drive north at 150 km/h for 3 minutes (road is at x=250, z from -9000..9000), then back south, then turn quickly
+// 2. drive north / south at 150 km/h for 3 minutes, then turn quickly
 let peak = 0, gaps = 0;
 const sampleAhead = (): void => {
   const s = world.stats;
@@ -48,7 +56,7 @@ const sampleAhead = (): void => {
 };
 for (let leg = 0; leg < 3; leg++) {
   const dir = leg % 2 === 0 ? -1 : 1;
-  for (let i = 0; i < 60 * 60; i++) { cam.position.z += dir * (150 / 3.6) / 60; cam.position.x = 232; step(1 / 60); if (i % 30 === 0) sampleAhead(); }
+  for (let i = 0; i < 60 * 60; i++) { cam.position.z += dir * (150 / 3.6) / 60; cam.position.x = 0; step(1 / 60); if (i % 30 === 0) sampleAhead(); }
 }
 console.log('after driving', world.stats);
 check(gaps === 0, `no missing chunk under the camera while driving at 150 km/h (gaps ${gaps})`);
@@ -77,16 +85,28 @@ const T = world.terrain;
 let maxJump = 0;
 for (let z = -400; z < 400; z += 7) for (const x of [499.9, 500.1]) maxJump = Math.max(maxJump, Math.abs(T.heightAt(x, z) - T.heightAt(x + (x < 500 ? 0.2 : -0.2), z)));
 check(maxJump < 0.2, `no height jump across the chunk seam x=500 (max ${maxJump.toFixed(3)} m)`);
-const s = T.makeSample(); T.sample(958, 0, s);
-check(!Number.isNaN(s.water), 'test river has water at x=958,z=0 (level ' + s.water + ')');
-check(Math.abs(T.heightAt(250, 100) - T.heightAt(250, 130)) < 0.05, 'test road surface is level along its length');
+const s = T.makeSample();
+// rivers: some water within 4 km of Khulna (the Rupsha / Bhairab side)
+let riverHit = 0;
+for (let z = -4000; z <= 4000; z += 100) for (let x = -4000; x <= 4000; x += 100) { T.sample(x, z, s); if (!Number.isNaN(s.water) && s.water > 0.05) riverHit++; }
+check(riverHit > 20, `river water found near Khulna (${riverHit} sample points)`);
+// sea: south of Khulna the coast is reached and the sea floor is under the water level 0
+let seaHit = false;
+for (let z = 60000; z <= 200000 && !seaHit; z += 500) { T.sample(0, z, s); if (s.h < -1 && s.water === 0) seaHit = true; }
+check(seaHit, 'sea (level 0, floor below -1 m) found south of Khulna');
+// hills: Bandarban side is high, the delta stays low, Dhaka region is a plain
+T.sample(272334, 96492, s); const bandarban = s.h;
+check(bandarban > 100, `hills near Bandarban (${bandarban.toFixed(0)} m)`);
+T.sample(91034, -106065, s);
+check(s.h < 30 && s.h > 1, `Dhaka area is a plain (${s.h.toFixed(1)} m)`);
+check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(-154078, -133740), 'playable: Khulna and Dhaka inside, India outside');
 
 // 7. physics: a ball dropped at an off-centre spot comes to rest ON the terrain (checks the heightfield orientation)
 {
   const R = physics.RAPIER;
   const o = world.origin.origin;
   // teleport the camera onto the flat plain near the start (the river banks are steep: a ball would roll down them)
-  cam.position.set(100 - o.x, 12, 300 - o.z);
+  cam.position.set(100 - o.x, 12, 300 - o.z); // Khulna plain
   for (let i = 0; i < 400; i++) step(1 / 60);
   for (const [wx, wz] of [[137, 311], [17, 360]]) {
     const gy = T.heightAt(wx, wz);

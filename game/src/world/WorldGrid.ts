@@ -1,4 +1,5 @@
 import { Config } from '../core/Config';
+import { getBdMap } from '../terrain/BdMap';
 
 /**
  * World <-> chunk grid maths for Bangladesh.
@@ -24,14 +25,32 @@ export function chunkName(cx: number, cz: number): string {
   return `Chunk_${p(cx)}_${p(cz)}`;
 }
 
-/** Playable area: a box until the Bangladesh boundary polygon is loaded. */
+/**
+ * Playable area: the Bangladesh land + 12 km of sea, from the map raster (signed distance, > 0 inside). Foreign land is outside.
+ * Before the map is loaded (or if it fails) a 40 km box is used.
+ */
 export function insidePlayable(x: number, z: number, margin = 0): boolean {
+  const m = getBdMap();
+  if (m) return m.sdf(x, z) >= margin;
   return Math.abs(x) <= HALF - margin && Math.abs(z) <= HALF - margin;
 }
+/** How far (x, z) is beyond the playable edge (minus `margin`), as a vector pointing OUT (subtract it to come back inside). 0, 0 when inside. */
 export function playableOvershoot(x: number, z: number, margin = 0, out: { x: number; z: number } = { x: 0, z: 0 }): { x: number; z: number } {
-  const L = HALF - margin;
-  out.x = x < -L ? x + L : x > L ? x - L : 0;
-  out.z = z < -L ? z + L : z > L ? z - L : 0;
+  const m = getBdMap();
+  if (!m) {
+    const L = HALF - margin;
+    out.x = x < -L ? x + L : x > L ? x - L : 0;
+    out.z = z < -L ? z + L : z > L ? z - L : 0;
+    return out;
+  }
+  const d = m.sdf(x, z);
+  if (d >= margin) { out.x = 0; out.z = 0; return out; }
+  const e = 125;
+  let gx = m.sdf(x + e, z) - m.sdf(x - e, z), gz = m.sdf(x, z + e) - m.sdf(x, z - e); // points inside
+  let gl = Math.hypot(gx, gz);
+  if (gl < 1e-6) { gx = -x; gz = -z; gl = Math.hypot(gx, gz) || 1; } // far outside (the signed distance saturates): head for Khulna
+  const k = (margin - d) / gl;
+  out.x = -gx * k; out.z = -gz * k;
   return out;
 }
 export const PLAY_BOX = {

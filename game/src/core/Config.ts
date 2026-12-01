@@ -34,6 +34,39 @@ export const Config = {
    * Grass grows on land that is not water, beach, road, steep or very high; meadow PATCHES (noise) with a little bare soil between (`patch.coverage` = share of land with grass).
    */
   vegetation: {
+    /**
+     * TREES (Step T3b): placed in the main thread per chunk from the Bangladesh map (land / river / hills / coast); NOT from EVCity coordinates.
+     * Kinds are an APPROXIMATION (no forest-type data yet): hills = forest (sal, segun, koroi, shimul, bamboo), plain = village groves (coconut, date palm, banana, mango-like broadleaf, bamboo).
+     */
+    trees: {
+      enabled: true,
+      /** Placement grid (m): at most one tree per cell, jittered inside it. 500 / cellSize must be a whole number. */
+      cellSize: 10,
+      /** Chance of a tree per cell: open plain (outside villages), inside a village grove, on the hills (forest). Quality treeMul multiplies it. */
+      plainChance: 0.012,
+      villageChance: 0.22,
+      hillChance: 0.45,
+      /** Village groves: noise wavelength (m) and the share of the plain that is a grove. */
+      villageScale: 260,
+      villageShare: 0.3,
+      /** Hills start where the map's hill height is above this (m). */
+      hillMin: 25,
+      /** No trees within this distance (m) of a planned road (half width + shoulder is added). */
+      roadClear: 6,
+      /** Trunks are sunk this far (m) into the ground so coarse LOD terrain never leaves them floating. */
+      sink: 0.15,
+      /** Tree size multiplier on the plain (the placement scale 1 = a mature tree). */
+      plainSize: [0.7, 1.15] as [number, number],
+      hillSize: [0.8, 1.4] as [number, number],
+    },
+    /** Every tree colour is multiplied by this (r, g, b): lower = darker, deeper green. */
+    leafDark: [0.82, 0.93, 0.82] as [number, number, number],
+    /** Minimum lit colour of tree leaves in shade (r, g, b x leaf colour x daylight): lower = darker shade, 0 = off. */
+    shadeFloor: [0.34, 0.44, 0.3] as [number, number, number],
+    /** Trees cast sun shadows (the shadow pass draws every tree a second time: expensive). */
+    treeShadows: false,
+    /** Wind sway (m of sway per metre of tree height). */
+    windStrength: 0.02,
     /** WIND GUSTS (seconds): calm most of the time; a gust blows lenMin..lenMax s (smooth rise / fall), then calm for calmMin..calmMax s. First gust comes firstMin..firstMax s after the start. */
     gust: { firstMin: 20, firstMax: 240, lenMin: 45, lenMax: 80, calmMin: 360, calmMax: 780, rise: 10, fall: 14 },
     grass: {

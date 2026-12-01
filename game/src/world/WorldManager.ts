@@ -11,7 +11,7 @@ import { LOAD_DISTANCE, selectLod } from './LOD';
 import { Seed } from './Seed';
 import { chunkKey, chunkName, chunkOriginX, chunkOriginZ, distanceToChunk, playableOvershoot, worldToChunkCoord } from './WorldGrid';
 import { maxAltitude } from './MapLimit';
-import { GrassAssets, GrassManager, GrassTileSource, windGust } from '../vegetation';
+import { GrassAssets, GrassManager, GrassTileSource, TreeAssets, TreeChunkBuilder, TreePlacer, windGust } from '../vegetation';
 import { Q } from '../core/Quality';
 import { getBdRoadLines } from '../roads/RoadLines';
 
@@ -27,6 +27,8 @@ interface LoadedChunk {
   cx: number; cz: number; lod: number;
   group: THREE.Group;
   geos: THREE.BufferGeometry[];
+  /** The instanced trees of the chunk (Step T3b), null when it has none: their instance buffers are freed with the chunk. */
+  trees?: THREE.Group | null;
 }
 
 /**
@@ -72,6 +74,10 @@ export class WorldManager {
   readonly grass: GrassManager | null = null;
   private grassAssets: GrassAssets | null = null;
   private grassSource: GrassTileSource | null = null;
+  /** Trees (Step T3b); null when switched off in Config.vegetation.trees.enabled. */
+  private treeAssets: TreeAssets | null = null;
+  private treeBuilder: TreeChunkBuilder | null = null;
+  private treePlacer: TreePlacer | null = null;
   private builtTotal = 0;
   private disposedTotal = 0;
   private unloadingNow = 0;
@@ -105,6 +111,13 @@ export class WorldManager {
       this.grassSource.placer.mul = Q.grassMul;
       this.grassSource.placer.dense = Q.grassDense;
       this.grass = new GrassManager(this.root, this.grassSource, this.grassAssets);
+    }
+
+    if (Config.vegetation.trees.enabled && GroundMaterial.available) { // needs a browser (canvas textures)
+      this.treeAssets = new TreeAssets();
+      this.treeBuilder = new TreeChunkBuilder(this.treeAssets);
+      this.treePlacer = new TreePlacer(this.terrain, Config.world.seed);
+      this.treePlacer.mul = Q.treeMul;
     }
   }
 
@@ -243,11 +256,17 @@ export class WorldManager {
     this.queue.sort((a, b) => a.pri - b.pri);
   }
 
+  /** Frees the GPU buffers of a chunk (terrain / water / road geometry and the tree instance buffers). */
+  private release(c: LoadedChunk): void {
+    for (const g of c.geos) g.dispose();
+    if (c.trees && this.treeBuilder) this.treeBuilder.dispose(c.trees);
+  }
+
   private unload(key: string): void {
     const c = this.chunks.get(key);
     if (!c) return;
     this.root.remove(c.group);
-    for (const g of c.geos) g.dispose();
+    this.release(c);
     this.chunks.delete(key);
     this.disposedTotal++;
     this.bus.emit('chunk:unloaded', { key, cx: c.cx, cz: c.cz });
@@ -259,7 +278,7 @@ export class WorldManager {
     const old = this.chunks.get(key);
     if (old) { // LOD change: replace in place
       this.root.remove(old.group);
-      for (const g of old.geos) g.dispose();
+      this.release(old);
       this.chunks.delete(key);
       this.disposedTotal++; // a LOD change replaces the old meshes: they are disposed too
     }
@@ -390,8 +409,14 @@ export class WorldManager {
       if (lg) { group.add(new THREE.Mesh(lg, this.lineMat)); geos.push(lg); }
     }
 
+    let trees: THREE.Group | null = null;
+    if (this.treePlacer && this.treeBuilder && lod <= Q.treeMaxLod) { // trees (Step T3b): detailed models at LOD 0, simple ones at LOD 1
+      trees = this.treeBuilder.build(this.treePlacer.place(cx, cz), lod);
+      if (trees) group.add(trees);
+    }
+
     this.root.add(group);
-    this.chunks.set(key, { cx, cz, lod, group, geos });
+    this.chunks.set(key, { cx, cz, lod, group, geos, trees });
     this.builtTotal++;
     this.bus.emit('chunk:loaded', { key, cx, cz, lod, vertsPerSide: n, heights });
   }
@@ -448,6 +473,7 @@ export class WorldManager {
   dispose(): void {
     for (const key of [...this.chunks.keys()]) this.unload(key);
     this.grass?.dispose();
+    this.treeAssets?.dispose();
     this.grassSource?.dispose();
     this.grassAssets?.dispose();
     if (this.ground) this.ground.dispose(); else this.terrainMat.dispose();

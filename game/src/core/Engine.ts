@@ -31,7 +31,7 @@ import { bindVisibility } from './Lifecycle';
 import { HUD } from '../ui/HUD';
 import { Subtitles } from '../ui/Subtitles';
 import { WorldManager } from '../world/WorldManager';
-import { loadBdBorder, loadBdRoadTiles, loadBdRoadLines, loadBdFinerRegions, loadBdMap, loadBdPlaces, loadBdRegions, setBdFinerRegions, setBdMap, setBdPlaces, setBdRegions, getBdPlaces } from '../terrain';
+import { loadBdBorder, loadBdRoadTiles, loadBdRoadLines, loadBdRailways, loadBdFinerRegions, loadBdMap, loadBdPlaces, loadBdRegions, setBdFinerRegions, setBdMap, setBdPlaces, setBdRegions, getBdPlaces } from '../terrain';
 import { GotoPanel } from '../ui/GotoPanel';
 import { insidePlayable } from '../world/WorldGrid';
 import { CoordHud } from '../ui/CoordHud';
@@ -39,6 +39,7 @@ import { MiniMap } from '../ui/MiniMap';
 import { setGeoOrigin } from '../geo/GameGeo';
 import { Config } from './Config';
 import { RoadLines, setBdRoadLines } from '../roads/RoadLines';
+import { RailLines, setBdRailLines } from '../rail/RailLines';
 import { setBdBorder } from '../world/BorderWall';
 import { EventBus, type Bus, type EngineEvents } from './EventBus';
 import { GameLoop } from './GameLoop';
@@ -132,6 +133,8 @@ export class Engine {
     const roadTiles = Config.roadLines.enabled ? await loadBdRoadTiles() : null;
     const roadFile = roadTiles ? null : await loadBdRoadLines();
     setBdRoadLines(Config.roadLines.enabled && (roadTiles || roadFile) ? new RoadLines(roadFile, Config.roadLines, roadTiles) : null);
+    const railFile = Config.railways.enabled ? await loadBdRailways() : null; // railways + stations (optional, Step R1)
+    setBdRailLines(railFile ? new RailLines(railFile, Config.railways) : null);
     setBdBorder(Config.borderWall.enabled ? await loadBdBorder() : null); // international border lines for the transparent border wall (optional)
     // thana + union names (4 MB): NOT awaited, the game starts first and the readout adds the two lines when they arrive
     void loadBdFinerRegions().then((f) => setBdFinerRegions(f.thanas, f.unions)).catch(() => undefined);

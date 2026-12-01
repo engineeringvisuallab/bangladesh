@@ -152,6 +152,12 @@ export const Config = {
       maxSpeed: 12,
     },
   },
+  /** REAL RAILWAYS (Step R1, prototype, from bd_railways.json): flat track ribbon + prototype stations, built per cell near the player. Gauge of each line is an ESTIMATE (the OSM data has none). */
+  railways: {
+    enabled: true, lift: 0.12, cell: 1000, loadRadius: 2500, unloadRadius: 3500, step: 25, perFrame: 2, stations: true,
+    /** Ribbon width (m): metre, broad, dual gauge. */
+    width: [3.0, 3.8, 4.6] as [number, number, number],
+  },
   /** REAL ROAD CENTRE LINES (Step 2d, from the BGD_roads shapefile): a thin ribbon on the ground, no road surface. `trails` = also draw the 350 'Trail' lines. */
   roadLines: {
     enabled: true, width: 3, lift: 0.25, step: 15, trails: false,

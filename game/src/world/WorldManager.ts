@@ -18,6 +18,7 @@ import { getBdRoadLines } from '../roads/RoadLines';
 import { RoadLabels } from '../roads/RoadLabels';
 import { BorderWall, getBdBorder } from './BorderWall';
 import { BridgePhysics } from '../roads/BridgePhysics';
+import { getBdRailLines } from '../rail/RailLines';
 
 /** Live numbers for the optional debug overlay (F3). */
 export interface WorldStats {
@@ -112,6 +113,11 @@ export class WorldManager {
     getBdRoadLines()?.attachTerrain({ // the roads look for water crossings and ground heights through these two
       groundAt: (x, z) => this.terrain.heightAt(x, z),
       waterAt: (x, z) => { const s = this.roadSc; this.terrain.sample(x, z, s); return !Number.isNaN(s.water) && s.h < s.water ? s.water : NaN; },
+    });
+
+    getBdRailLines()?.attachTerrain((x, z) => { // railways (Step R1) ride on the ground, or on the water level over a river (bridges come later)
+      const s = this.roadSc; this.terrain.sample(x, z, s);
+      return !Number.isNaN(s.water) && s.h < s.water ? s.water : s.h;
     });
 
     this.farGround = new THREE.Mesh(
@@ -214,6 +220,7 @@ export class WorldManager {
     this.treePhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
 
     this.roadLabels?.update(dt, this.playerWorld.x, this.playerWorld.z);
+    getBdRailLines()?.update(this.playerWorld.x, this.playerWorld.z, this.root);
     this.borderWall?.update(dt, this.playerWorld.x, this.playerWorld.z);
     if (this.grass && this.grassAssets && this.grassSource) {
       windGust.update(time);

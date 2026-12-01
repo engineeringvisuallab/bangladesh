@@ -1,4 +1,5 @@
 import { BdMap, type BdMeta } from './BdMap';
+import type { RailFile } from '../rail/RailLines';
 import { BdRegions, type RegionFile } from './BdRegions';
 import type { RoadLineFile, RoadTileIndex, RoadTileSource } from '../roads/RoadLines';
 import { BdPlaces, type PlaceFile } from './BdPlaces';
@@ -51,6 +52,12 @@ export async function loadBdFinerRegions(): Promise<{ thanas: BdRegions | null; 
 export async function loadBdRoadLines(): Promise<RoadLineFile | null> {
   const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
   try { const r = await fetch(`${base}data/bd_roads.json`); return r.ok ? ((await r.json()) as RoadLineFile) : null; } catch { return null; }
+}
+
+/** Browser: loads bd_railways.json (rail lines with gauge + stations, 0.3 MB). A missing file is not an error (no railways). */
+export async function loadBdRailways(): Promise<RailFile | null> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  try { const r = await fetch(`${base}data/bd_railways.json`); return r.ok ? ((await r.json()) as RailFile) : null; } catch { return null; }
 }
 
 /** Browser: loads bd_places.json (the 0-key travel box: division > district > thana > union centres, 0.2 MB). Called AFTER the game has started; a missing file is not an error. */

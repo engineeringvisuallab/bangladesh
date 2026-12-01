@@ -10,7 +10,9 @@ import { Player } from '../characters';
 import { WeatherSystem } from '../weather';
 import { VehicleHUD } from '../ui/VehicleHUD';
 import { VehicleMenu } from '../ui/VehicleMenu';
-import { type Vehicle, VehicleManager, NightLamps, CabinState, SPECS, SEDAN, JEEP, AUTO, RICKSHAW, BUS } from '../vehicles';
+import { type Vehicle, VehicleManager, NightLamps, CabinState, SPECS } from '../vehicles';
+import { BoatManager, findWaterSpot } from '../boats';
+import { BoatHUD } from '../ui/BoatHUD';
 import { VehicleModel } from '../vehicles/VehicleModel';
 import { PersonModel, ENGINEER_LOOK } from '../people';
 import { InputManager } from '../input/InputManager';
@@ -49,6 +51,8 @@ export interface EnginePrep {
 /** Where the player starts in the test area: beside the test highway, looking south along it. */
 /** Start: the centre of the Khulna ROW layer (game origin). */
 const START = { x: 0, z: 0 };
+/** Every road vehicle of the game, in the order they stand beside the start point (two columns). */
+const FLEET_IDS = ['rickshaw', 'auto', 'sedan', 'jeep', 'bus', 'pickup', 'truck', 'tanker', 'ambulance', 'hypercar', 'evhypar', 'evbike', 'tractor', 'combine', 'tank', 'suprim'] as const;
 
 const SUMMON_COOLDOWN_MS = 20_000;
 
@@ -72,6 +76,8 @@ export class Engine {
   private firstPerson: FirstPersonCamera;
   private player: Player;
   private vehicles: VehicleManager;
+  /** Speedboats on the sea and rivers (F to get in). The ships, helicopters, planes and trains of the old city game are NOT in this game yet. */
+  private boats: BoatManager;
   private vehicleMenu: VehicleMenu;
   private voice: VoiceManager;
   private hud: HUD;
@@ -190,14 +196,29 @@ export class Engine {
       project: this.project,
     });
     this.parkStartFleet();
+    this.boats = new BoatManager({
+      boat: { physics, terrain: T, origin: this.world.origin, scene: this.scene, bus },
+      terrainPhysics: this.world.terrainPhysics,
+      input: this.input,
+      player: this.player,
+      orbit: this.orbit,
+      hud: this.hud,
+      boatHud: new BoatHUD(container),
+      busy: () => !!this.vehicles.driver,
+      project: this.project,
+    });
+    this.spawnBoats();
     this.vehicleMenu = new VehicleMenu(
       container,
       [
         { id: 'rickshaw', icon: '🚲' }, { id: 'auto', icon: '🛺' }, { id: 'sedan', icon: '🚗' }, { id: 'jeep', icon: '🚙' }, { id: 'bus', icon: '🚌' },
         { id: 'pickup', icon: '🛻' }, { id: 'truck', icon: '🚚' }, { id: 'hypercar', icon: '🏎️' }, { id: 'evhypar', icon: '🚘' }, { id: 'evbike', icon: '🏍️' },
-      ].map((v) => ({ ...v, label: SPECS[v.id as keyof typeof SPECS].label })),
+        { id: 'tanker', icon: '🛢️' }, { id: 'ambulance', icon: '🚑' }, { id: 'tractor', icon: '🚜' }, { id: 'combine', icon: '🌾' }, { id: 'tank', icon: '🪖' }, { id: 'suprim', icon: '🚀' },
+        { id: 'speedboat', icon: '🚤' },
+      ].map((v) => ({ ...v, label: v.id === 'speedboat' ? txt.boat.name : SPECS[v.id as keyof typeof SPECS].label })),
       (id) => this.summonVehicle(id),
       this.renderer.domElement,
+      () => !!this.vehicles.driver?.spec.amphibious, // N = flight mode while driving the Suprim
     );
     bootMark('vehicles');
 
@@ -235,7 +256,7 @@ export class Engine {
       places: () => getBdPlaces(),
       onGo: (x, z, label) => this.gotoPosition(x, z, label),
       lockTarget: this.renderer.domElement,
-      blocked: () => !this.player.active || this.player.inVehicle || !!this.vehicles.driver || this.cameraController.isFreeFly || this.settingsMenu.isOpen || this.vehicleMenu.isOpen,
+      blocked: () => !this.player.active || this.player.inVehicle || !!this.vehicles.driver || !!this.boats.skipper || this.cameraController.isFreeFly || this.settingsMenu.isOpen || this.vehicleMenu.isOpen,
       here: () => { const p = this.player.getWorldPosition(new THREE.Vector3()); return { x: p.x, z: p.z }; },
       blockedText: '📍 This only works on foot - get out of the vehicle first.',
       toast: (t) => this.toast.show(t, 3400),
@@ -256,19 +277,46 @@ export class Engine {
     bootMark('engine ready');
   }
 
-  /** One parked, driverless copy of the main vehicles beside the start point: walk up and press F. */
+  /** One parked, driverless copy of EVERY road vehicle beside the start point (two columns, nose to the south): walk up and press F. */
   private parkStartFleet(): void {
-    const fleet = [SEDAN, JEEP, AUTO, RICKSHAW, BUS];
-    fleet.forEach((spec, i) => {
-      const z = START.z - 12 + i * 11;
-      this.vehicles.summon(spec, START.x + 36, z, Math.PI);
+    const cols = [{ x: START.x + 36, z: START.z - 50 }, { x: START.x + 52, z: START.z - 50 }];
+    FLEET_IDS.forEach((id, i) => {
+      const spec = SPECS[id];
+      const c = cols[i < 8 ? 0 : 1];
+      c.z += spec.half.z + 1.5;
+      this.vehicles.summon(spec, c.x, c.z, Math.PI);
+      c.z += spec.half.z + 1.5;
     });
+  }
+
+  /** The speedboat waits on the nearest deep water to the start point (a river or the sea). */
+  private spawnBoats(): void {
+    const spot = findWaterSpot(this.world.terrain, START.x, START.z);
+    if (spot) this.boats.spawn(spot.x, spot.z, spot.level, spot.yaw);
+  }
+
+  /** The speedboat of the N menu: swimming = put behind the wheel at once; on the shore = put on the nearest open water (within 120 m), F gets in. */
+  private callSpeedboat(): string | null {
+    const pw = this.player.getWorldPosition(new THREE.Vector3());
+    const yaw = this.orbit.yaw;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    if (this.player.swimming) {
+      const boat = this.boats.callNear(pw.x, pw.z, fx, fz);
+      if (!boat) return txt.boat.noWater;
+      this.boats.board(boat);
+      this.toast.show(txt.boat.calledBoarded, 5000);
+      return null;
+    }
+    const r = this.boats.callFromShore(pw.x, pw.z);
+    if (!r) return txt.boat.noWater;
+    this.toast.show(txt.boat.calledShore(Math.round(r.dist)), 5000);
+    return null;
   }
 
   /** Compile the vehicle / person shaders behind the splash screen. */
   async warmUp(): Promise<void> {
     const group = new THREE.Group();
-    for (const spec of [SEDAN, JEEP, AUTO, RICKSHAW, BUS]) {
+    for (const spec of FLEET_IDS.map((id) => SPECS[id])) {
       const m = new VehicleModel(spec);
       this.warmModels.push(m);
       group.add(m.root);
@@ -309,9 +357,11 @@ export class Engine {
   private fixedUpdate = (dt: number): void => {
     this.player.fixedUpdate(dt);
     this.vehicles.fixedUpdate(dt);
+    this.boats.fixedUpdate(dt);
     this.physics.step();
     this.player.afterStep();
     this.vehicles.afterStep();
+    this.boats.afterStep();
   };
 
   /** Once per rendered frame. Order matters: input -> camera -> world streaming -> draw. */
@@ -322,7 +372,7 @@ export class Engine {
       this.slowWatch?.sample(dt, this.shadows.level === 'off' && this.dynRes.scale <= Q.minScale + 0.001);
     }
     if (this.input.touchEnabled) {
-      const mode = this.cameraController.isFreeFly ? 'fly' : this.vehicles.driver ? 'car' : 'foot';
+      const mode = this.cameraController.isFreeFly ? 'fly' : this.boats.skipper ? 'boat' : this.vehicles.driver ? 'car' : 'foot';
       this.input.setTouchMode(mode, { amphibious: !!this.vehicles.driver?.spec.amphibious, tank: false });
     }
     if (this.input.wasPressed('F3')) this.debug.toggle();
@@ -330,6 +380,7 @@ export class Engine {
     if (this.input.wasPressed('F4')) this.miniMap.toggle();
     if (this.input.wasPressed('KeyM')) this.setMuted(!this.voice.isMuted);
     if (this.input.wasPressed('Tab')) this.settingsMenu.toggle();
+    if (this.input.wasPressed('Backquote')) this.cycleRenderQuality();
     if (this.input.wasPressed('Digit3') && !this.vehicleMenu.isOpen && !this.gotoPanel.isOpen) { // road centre lines + class labels
       const on = this.world.toggleRoadLines();
       this.toast.show(on === null ? 'No road data loaded.' : on ? 'Road centre lines ON (Primary red, Secondary yellow, other white). Labels show the road class: the shapefile has no road names or numbers.' : 'Road centre lines OFF', on ? 5200 : 2200);
@@ -340,7 +391,7 @@ export class Engine {
       this.setTimeMode(order[(order.indexOf(this.environment.timeMode) + 1) % order.length]);
     }
     this.input.enterAsF = true;
-    this.vehicles.handleKeys();
+    if (!this.boats.handleKeys()) this.vehicles.handleKeys();
     if (this.input.wasPressed('KeyP')) {
       if (this.fpActive) this.setFirstPerson(false);
       else if (this.vehicles.driver || this.cameraController.isDriverView) this.setDriverView(!this.cameraController.isDriverView);
@@ -352,7 +403,7 @@ export class Engine {
       this.setFirstPerson(false);
       if (swam) this.toast.show(txt.camera.firstPersonSwim, 2600);
     }
-    if (this.input.wasPressed('KeyV') && !this.vehicles.driver) this.toggleFreeFly();
+    if (this.input.wasPressed('KeyV') && !this.vehicles.driver && !this.boats.skipper) this.toggleFreeFly();
     if (this.cameraController.isFreeFly && this.input.wasPressed('KeyT')) {
       this.world.origin.toWorld(this.camera.position, this.tmpA);
       this.player.teleportTo(this.tmpA);
@@ -361,6 +412,7 @@ export class Engine {
 
     this.player.update(dt, alpha);
     this.vehicles.update(alpha, this.world.playerWorld, dt);
+    this.boats.update(dt, alpha, this.world.playerWorld);
     this.orbit.allowUnderwater = this.player.active && !this.player.inVehicle && this.player.swimming;
     this.cameraController.update(dt);
     if (this.fpActive && this.cameraController.isFirstPerson) this.player.setLookFacing(this.firstPerson.heading);
@@ -376,6 +428,7 @@ export class Engine {
     this.coordHud.update(dt, () => { // the player's feet / the driven car (the free camera while flying)
       const p = this.coordTmp;
       if (this.cameraController.isFreeFly) p.copy(this.world.playerWorld);
+      else if (this.boats.skipper) this.boats.skipper.getWorldPosition(p);
       else if (this.vehicles.driver) this.vehicles.driver.physWorld(p);
       else this.world.origin.toWorld(this.player.model.root.position, p);
       return p;
@@ -383,6 +436,7 @@ export class Engine {
     { // minimap: centred on the same point as the coordinate readout, arrow = camera direction
       const p = this.mapTmp; // own vector: the coordinate readout is only filled when it is visible
       if (this.cameraController.isFreeFly) p.copy(this.world.playerWorld);
+      else if (this.boats.skipper) this.boats.skipper.getWorldPosition(p);
       else if (this.vehicles.driver) this.vehicles.driver.physWorld(p);
       else this.world.origin.toWorld(this.player.model.root.position, p);
       this.camera.getWorldDirection(this.lookDir);
@@ -481,6 +535,7 @@ export class Engine {
   private setMuted(muted: boolean): void {
     if (this.voice.isMuted !== muted) this.voice.toggleMute();
     this.vehicles.setMuted(muted);
+    this.boats?.setMuted(muted);
     this.weather?.setMuted(muted);
     this.hudSettings.set('muted', muted);
     this.settingsMenu?.refresh();
@@ -491,6 +546,7 @@ export class Engine {
     const m = txt.vehicleMenu;
     if (!this.player.ready) return m.notReady;
     if (this.player.inVehicle) return m.busyDriving;
+    if (id === 'speedboat') return this.callSpeedboat();
     if (this.player.swimming) return m.busySwimming;
     const spec = SPECS[id as keyof typeof SPECS];
     if (!spec) return null;
@@ -518,13 +574,31 @@ export class Engine {
     return null;
   }
 
+  /** Pixel ratio of the picture: normal (the preset's cap, pixel budget and automatic resolution), high (at least 1.5, max 2) and 4K (at least 3840 pixels across, max 3x). High / 4K are heavy on weak GPUs. */
   private applyRenderScale(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     const dpr = window.devicePixelRatio || 1;
-    const budget = Math.sqrt(Q.maxPixels / (w * h));
-    const ratio = Math.max(0.5, Math.min(dpr, Q.maxDpr, budget) * this.dynRes.scale);
-    this.renderer.setPixelRatio(Math.min(ratio, Math.sqrt(16_000_000 / (w * h))));
+    let ratio: number;
+    if (this.renderQuality === 0) {
+      const budget = Math.sqrt(Q.maxPixels / (w * h));
+      ratio = Math.max(0.5, Math.min(dpr, Q.maxDpr, budget) * this.dynRes.scale);
+    } else {
+      // high / 4K: chosen by the player on purpose, left as it was
+      ratio = this.renderQuality === 1 ? Math.min(Math.max(dpr, 1.5), 2) : Math.min(Math.max(dpr, 3840 / w), 3);
+    }
+    // Safari / iOS refuse canvases of more than ~16.7 M pixels (blank or lost context): stay below that in every mode
+    ratio = Math.min(ratio, Math.sqrt(14_000_000 / (w * h)));
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(w, h);
+  }
+
+  /** ` (Backquote, above Tab): render quality normal -> high -> 4K -> normal. */
+  private cycleRenderQuality(): void {
+    this.renderQuality = (this.renderQuality + 1) % 3;
+    this.applyRenderScale();
+    const names = ['Normal quality', 'High quality', '4K ultra quality (heavy - press ` again if the PC gets slow)'];
+    this.toast.show('🖥️ ' + names[this.renderQuality] + ` · ${this.renderer.domElement.width}×${this.renderer.domElement.height}`, 3600);
   }
 
   private onResize = (): void => {
@@ -559,6 +633,7 @@ export class Engine {
     this.gotoPanel.dispose();
     this.settingsMenu.dispose();
     this.vehicleMenu.dispose();
+    this.boats.dispose();
     this.vehicles.dispose();
     this.player.dispose();
     this.world.dispose();

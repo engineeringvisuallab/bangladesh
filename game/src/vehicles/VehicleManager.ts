@@ -141,6 +141,13 @@ export class VehicleManager {
     if (inp.wasPressed('KeyG')) v.powertrain.auto = !v.powertrain.auto;
     if (inp.wasPressed('KeyI')) this.d.vehicleHud.toggleCurve();
     if (inp.wasPressed('KeyR')) v.reset();
+    if (v.spec.amphibious) {
+      // Suprim: N flight mode on / off, C dive / surface, T float on the water
+      const say = (msg: string | null): void => { if (msg) this.d.toast?.(msg); };
+      if (inp.wasPressed('KeyN')) say(v.toggleFlight());
+      if (inp.wasPressed('KeyC')) say(v.toggleDive());
+      if (inp.wasPressed('KeyT')) say(v.requestFloat());
+    }
   }
 
   /** Every frame. `focus` = world position of the camera / player (decides which vehicles are simulated). */

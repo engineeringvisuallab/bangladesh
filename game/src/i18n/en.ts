@@ -56,6 +56,17 @@ export const txt = {
     cooldown: 'This vehicle was just called - wait a minute before calling it again',
     seconds: 'seconds',
   },
+  boat: {
+    name: 'Speedboat',
+    speed: 'Speed', reverse: 'Reverse', boost: 'Turbo', anchor: 'Anchor brake', throttle: 'Throttle', rudder: 'Outboard angle (rudder)', heading: 'Heading',
+    depth: 'Water depth', current: 'Current', buoyancy: 'Buoyancy (Archimedes)', weight: 'Weight', thrust: 'Propeller thrust', drag: 'Water drag', newton: 'N',
+    propOut: 'Propeller out of the water - no thrust!',
+    aground: 'The boat is aground',
+    compass: ['North', 'North-east', 'East', 'South-east', 'South', 'South-west', 'West', 'North-west'] as readonly string[],
+    calledBoarded: 'Speedboat is here - you are in the driver seat. W go, A / D steer, Shift turbo, Space anchor brake, R upright, F get out.',
+    calledShore: (m: number) => `Speedboat put on the water (about ${m} m away) - walk to it and press F.`,
+    noWater: 'No water nearby - go to a river or the sea and call the speedboat again.',
+  },
   combat: { weapon: {} as Record<string, string>, wanted: 'Wanted', police: 'Police', reloading: 'Reloading...', noAmmo: 'No ammo' },
   voice: {
     welcome: 'Welcome to Bangladesh!',

@@ -32,7 +32,9 @@ export const Config = {
     /** Offshore sea floor variation (Step T2, from the old city game's sea floor noise): none up to `seabedVarStartM` from the coast, full at `seabedVarFullM`; depth changes by x0.35 .. x1.35 (shelves, banks, deeper patches). Approximate, not surveyed. */
     seabedVarStartM: 2_500, seabedVarFullM: 6_000,
     /** Rivers: water surface = min(plain * riverLevelFactor, distance from coast * riverLevelPerM); bank depth under the surface (m), extra depth in the middle (m), flow towards the south (m/s). */
-    riverLevelFactor: 0.55, riverLevelPerM: 0.0003, riverBank: 1.0, riverDepth: 5.0, riverFlow: 0.7,
+    riverLevelFactor: 0.55, riverLevelPerM: 0.0003, riverBank: 1.0, riverFlow: 0.7,
+    /** River depth under the water (m), v0.25: `riverDepth` on small rivers, `riverDepthWide` in the middle of wide ones (wideness = river coverage on a ring of `riverRingM` m). Total depth = riverBank + this. Raise riverDepthWide for deeper Padma / Meghna. */
+    riverDepth: 4.0, riverDepthWide: 14.0, riverRingM: 600,
   },
   /** HORIZON SEA (Step T2): flat sea beyond the loaded chunks, built from the map's sea mask. Hole round the player (no horizon sea within `holeR`, fades in up to `fadeR`: chunks load to 1000 m); cells of `cell` m; within `nearCoastM` of the coast each cell is its own quad (depth fades to the shore), farther out up to `maxRun` cells are merged; the sea goes on `margin` m beyond the map raster. */
   horizonSea: { enabled: true, cell: 500, nearCoastM: 4_000, maxRun: 16, holeR: 900, fadeR: 1_000, margin: 150_000 },

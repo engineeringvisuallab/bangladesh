@@ -82,6 +82,13 @@ export class BdTerrain implements ElevationSource {
     return lo < Config.terrain.dem.minH ? Config.terrain.dem.minH : lo;
   }
 
+  /** 0..1 how "inside a big river" the point is: mean river coverage on a ring of 8 points `riverRingM` round it. ~0 on a small river / bank, ~1 in the middle of a wide river (Padma, Jamuna, Meghna). */
+  private riverInner(x: number, z: number, m: BdMap): number {
+    const R = Config.terrain.riverRingM, d = R * 0.7071;
+    return (m.river(x + R, z) + m.river(x - R, z) + m.river(x, z + R) + m.river(x, z - R)
+      + m.river(x + d, z + d) + m.river(x - d, z + d) + m.river(x + d, z - d) + m.river(x - d, z - d)) * 0.125;
+  }
+
   sample(x: number, z: number, out: TerrainSample): void {
     const T = Config.terrain, m = this.map;
     out.fx = 0; out.fz = 0;
@@ -127,8 +134,13 @@ export class BdTerrain implements ElevationSource {
         const rb = this.valleyFloor(x, z, dem);
         lvl = Math.max(Math.min(rb * T.riverLevelFactor, din * T.riverLevelPerM), rb - T.dem.riverMaxDrop);
       } else lvl = Math.min(plain * T.riverLevelFactor, din * T.riverLevelPerM);
-      const bed = lvl - T.riverBank - T.riverDepth * sm(0.5, 1, r);
-      const k = sm(0.12, 0.8, r);
+      // depth (v0.25): small rivers `riverDepth`, wide rivers up to `riverDepthWide` m; deepest in the middle, slow thalweg variation along the river
+      const inner = this.riverInner(x, z, m);
+      const wide = sm(0.1, 0.8, inner);
+      const thal = 1 + 0.25 * this.noise.noise(x / 900 + 3.3, z / 900 + 8.1);
+      const depth = (T.riverDepth + (T.riverDepthWide - T.riverDepth) * wide) * thal * (0.55 + 0.45 * sm(0.2, 0.9, inner + r * 0.5));
+      const bed = lvl - T.riverBank - depth * sm(0.35, 1, r);
+      const k = sm(0.08, 0.6, r);
       if (bed < h) h += (bed - h) * k;
       if (r > 0.1 && h < lvl) { water = lvl; out.fz = T.riverFlow; }
     }

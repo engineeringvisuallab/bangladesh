@@ -638,6 +638,7 @@ export class TouchControls {
       ['📈', 'Engine curve', 'KeyI'],
     ]);
     section('Quick travel (on foot)', [
+      ['📍', 'Go to a place (0)', 'Digit0'],
       ['✈', 'Airport (J)', 'KeyJ'],
       ['🌾', 'Farm (K)', 'KeyK'],
       ['🦁', 'Park (L)', 'KeyL'],

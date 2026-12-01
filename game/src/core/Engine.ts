@@ -27,7 +27,9 @@ import { bindVisibility } from './Lifecycle';
 import { HUD } from '../ui/HUD';
 import { Subtitles } from '../ui/Subtitles';
 import { WorldManager } from '../world/WorldManager';
-import { loadBdRoadLines, loadBdFinerRegions, loadBdMap, loadBdRegions, setBdFinerRegions, setBdMap, setBdRegions } from '../terrain';
+import { loadBdRoadLines, loadBdFinerRegions, loadBdMap, loadBdPlaces, loadBdRegions, setBdFinerRegions, setBdMap, setBdPlaces, setBdRegions, getBdPlaces } from '../terrain';
+import { GotoPanel } from '../ui/GotoPanel';
+import { insidePlayable } from '../world/WorldGrid';
 import { CoordHud } from '../ui/CoordHud';
 import { MiniMap } from '../ui/MiniMap';
 import { setGeoOrigin } from '../geo/GameGeo';
@@ -79,6 +81,7 @@ export class Engine {
   private debug: DebugPanel;
   private coordHud: CoordHud;
   private miniMap: MiniMap;
+  private gotoPanel: GotoPanel;
   private lookDir = new THREE.Vector3();
   private mapTmp = new THREE.Vector3();
   private coordTmp = new THREE.Vector3();
@@ -116,6 +119,7 @@ export class Engine {
     setBdRoadLines(roadFile && Config.roadLines.enabled ? new RoadLines(roadFile, Config.roadLines) : null);
     // thana + union names (4 MB): NOT awaited, the game starts first and the readout adds the two lines when they arrive
     void loadBdFinerRegions().then((f) => setBdFinerRegions(f.thanas, f.unions)).catch(() => undefined);
+    void loadBdPlaces().then((p) => setBdPlaces(p)).catch(() => undefined); // the 0-key place menus (division > district > thana > union)
     bootMark('map loaded');
     return new Engine(container, prep.bus, physics);
   }
@@ -226,6 +230,16 @@ export class Engine {
       this.hudSettings,
       this.renderer.domElement,
     );
+    // --- 0 key: pick Division > District > Thana > Union (or type X and Z); the player (on foot only) is taken to the centre ---
+    this.gotoPanel = new GotoPanel(container, {
+      places: () => getBdPlaces(),
+      onGo: (x, z, label) => this.gotoPosition(x, z, label),
+      lockTarget: this.renderer.domElement,
+      blocked: () => !this.player.active || this.player.inVehicle || !!this.vehicles.driver || this.cameraController.isFreeFly || this.settingsMenu.isOpen || this.vehicleMenu.isOpen,
+      here: () => { const p = this.player.getWorldPosition(new THREE.Vector3()); return { x: p.x, z: p.z }; },
+      blockedText: '📍 This only works on foot - get out of the vehicle first.',
+      toast: (t) => this.toast.show(t, 3400),
+    });
     this.weather.configure({ mode: this.hudSettings.values.rainMode, level: this.hudSettings.values.rainLevel, quality: this.hudSettings.values.rainQuality });
 
     window.addEventListener('resize', this.onResize);
@@ -316,6 +330,7 @@ export class Engine {
     if (this.input.wasPressed('F4')) this.miniMap.toggle();
     if (this.input.wasPressed('KeyM')) this.setMuted(!this.voice.isMuted);
     if (this.input.wasPressed('Tab')) this.settingsMenu.toggle();
+    if (this.input.wasPressed('Digit0')) this.gotoPanel.toggle(); // touch menu button (a real 0 key is taken by the panel itself)
     if (this.input.wasPressed('Backslash')) {
       const order: TimeMode[] = ['cycle', 'night', 'day'];
       this.setTimeMode(order[(order.indexOf(this.environment.timeMode) + 1) % order.length]);
@@ -520,11 +535,24 @@ export class Engine {
   get driver(): Vehicle | null { return this.vehicles.driver; }
   get loadRadius(): number { return LOAD_DISTANCE; }
 
+  /** The 0-key box: take the player (on foot) to world (x, z). Returns null when it worked, else a message for the box. */
+  private gotoPosition(x: number, z: number, label: string): string | null {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return 'X and Z must be numbers.';
+    if (!this.player.ready) return 'Wait a moment - the place you stand on is still loading.';
+    if (!insidePlayable(x, z)) return 'That point is outside the playable map (Bangladesh land + the sea next to it).';
+    // a little above the ground: the player drops down once the ground there has loaded (Player.teleportTo)
+    const y = this.world.terrain.heightAt(x, z) + 3;
+    this.player.teleportTo(new THREE.Vector3(x, y, z));
+    this.toast.show(`📍 ${label}`, 3200);
+    return null;
+  }
+
   dispose(): void {
     this.loop.stop();
     window.removeEventListener('resize', this.onResize);
     this.unbindVisibility();
     this.ctxGuard.dispose();
+    this.gotoPanel.dispose();
     this.settingsMenu.dispose();
     this.vehicleMenu.dispose();
     this.vehicles.dispose();

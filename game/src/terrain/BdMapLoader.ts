@@ -1,6 +1,7 @@
 import { BdMap, type BdMeta } from './BdMap';
 import { BdRegions, type RegionFile } from './BdRegions';
 import type { RoadLineFile } from '../roads/RoadLines';
+import { BdPlaces, type PlaceFile } from './BdPlaces';
 
 async function pixels(url: string): Promise<Uint8ClampedArray> {
   const res = await fetch(url);
@@ -49,4 +50,10 @@ export async function loadBdFinerRegions(): Promise<{ thanas: BdRegions | null; 
 export async function loadBdRoadLines(): Promise<RoadLineFile | null> {
   const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
   try { const r = await fetch(`${base}data/bd_roads.json`); return r.ok ? ((await r.json()) as RoadLineFile) : null; } catch { return null; }
+}
+
+/** Browser: loads bd_places.json (the 0-key travel box: division > district > thana > union centres, 0.2 MB). Called AFTER the game has started; a missing file is not an error. */
+export async function loadBdPlaces(): Promise<BdPlaces | null> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  try { const r = await fetch(`${base}data/bd_places.json`); return r.ok ? new BdPlaces((await r.json()) as PlaceFile) : null; } catch { return null; }
 }

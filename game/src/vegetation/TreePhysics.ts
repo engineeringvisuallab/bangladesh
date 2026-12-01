@@ -52,7 +52,7 @@ export class TreePhysics {
     this.timer += dt;
     if (this.timer < 0.2) return;
     this.timer = 0;
-    const V = Config.vegetation;
+    const V = Config.vegetation.trees;
     const half = V.collideCell / 2;
     const want: { cell: Cell; d: number }[] = [];
     for (const cell of this.cells.values()) {
@@ -67,7 +67,7 @@ export class TreePhysics {
   }
 
   private addChunk(key: string, cx: number, cz: number, trees: TreeChunkData): void {
-    const V = Config.vegetation;
+    const V = Config.vegetation.trees;
     const S = Config.world.chunkSize, size = V.collideCell, per = Math.max(1, Math.round(S / size));
     const ox = chunkOriginX(cx), oz = chunkOriginZ(cz);
     const buckets = new Map<number, number[]>();

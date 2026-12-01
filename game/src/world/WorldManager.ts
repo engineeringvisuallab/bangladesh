@@ -11,6 +11,8 @@ import { LOAD_DISTANCE, selectLod } from './LOD';
 import { Seed } from './Seed';
 import { chunkKey, chunkName, chunkOriginX, chunkOriginZ, distanceToChunk, playableOvershoot, worldToChunkCoord } from './WorldGrid';
 import { maxAltitude } from './MapLimit';
+import { GrassAssets, GrassManager, GrassTileSource, windGust } from '../vegetation';
+import { Q } from '../core/Quality';
 
 /** Live numbers for the optional debug overlay (F3). */
 export interface WorldStats {
@@ -63,6 +65,10 @@ export class WorldManager {
   private farGround: THREE.Mesh;
   /** Flat sea beyond the loaded chunks (Step T2); null without a map or when switched off in Config.horizonSea. */
   readonly horizonSea: HorizonSea | null = null;
+  /** Grass round the player (Step T3a); null when switched off in Config.vegetation.grass.enabled. */
+  readonly grass: GrassManager | null = null;
+  private grassAssets: GrassAssets | null = null;
+  private grassSource: GrassTileSource | null = null;
   private builtTotal = 0;
   private disposedTotal = 0;
   private unloadingNow = 0;
@@ -88,6 +94,14 @@ export class WorldManager {
     if (bd && Config.horizonSea.enabled) {
       this.horizonSea = new HorizonSea(this.water, bd);
       this.root.add(this.horizonSea.mesh);
+    }
+
+    if (Config.vegetation.grass.enabled) {
+      this.grassAssets = new GrassAssets();
+      this.grassSource = new GrassTileSource(this.terrain, Config.world.seed);
+      this.grassSource.placer.mul = Q.grassMul;
+      this.grassSource.placer.dense = Q.grassDense;
+      this.grass = new GrassManager(this.root, this.grassSource, this.grassAssets);
     }
   }
 
@@ -132,6 +146,13 @@ export class WorldManager {
 
     this.stream(dt);
     this.terrainPhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
+
+    if (this.grass && this.grassAssets && this.grassSource) {
+      windGust.update(time);
+      this.grassAssets.update(time);
+      this.grassSource.pump();
+      this.grass.update(dt, this.playerWorld.x, this.playerWorld.y, this.playerWorld.z, (x, z) => this.terrain.heightAt(x, z));
+    }
   }
 
   get playerChunk(): { cx: number; cz: number } {
@@ -417,6 +438,9 @@ export class WorldManager {
 
   dispose(): void {
     for (const key of [...this.chunks.keys()]) this.unload(key);
+    this.grass?.dispose();
+    this.grassSource?.dispose();
+    this.grassAssets?.dispose();
     if (this.ground) this.ground.dispose(); else this.terrainMat.dispose();
     this.roadMat.dispose();
     this.dashMat.dispose();

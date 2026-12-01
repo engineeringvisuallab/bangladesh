@@ -29,6 +29,83 @@ export const Config = {
   },
   /** HORIZON SEA (Step T2): flat sea beyond the loaded chunks, built from the map's sea mask. Hole round the player (no horizon sea within `holeR`, fades in up to `fadeR`: chunks load to 1000 m); cells of `cell` m; within `nearCoastM` of the coast each cell is its own quad (depth fades to the shore), farther out up to `maxRun` cells are merged; the sea goes on `margin` m beyond the map raster. */
   horizonSea: { enabled: true, cell: 500, nearCoastM: 4_000, maxRun: 16, holeR: 900, fadeR: 1_000, margin: 150_000 },
+  /**
+   * VEGETATION (Step T3, ported from the old city game): GRASS (T3a). Tufts are made in tiles of `tile` m round the player (in the main thread for now), drawn as InstancedMeshes, fading out with distance.
+   * Grass grows on land that is not water, beach, road, steep or very high; meadow PATCHES (noise) with a little bare soil between (`patch.coverage` = share of land with grass).
+   */
+  vegetation: {
+    /** WIND GUSTS (seconds): calm most of the time; a gust blows lenMin..lenMax s (smooth rise / fall), then calm for calmMin..calmMax s. First gust comes firstMin..firstMax s after the start. */
+    gust: { firstMin: 20, firstMax: 240, lenMin: 45, lenMax: 80, calmMin: 360, calmMax: 780, rise: 10, fall: 14 },
+    grass: {
+      /** false = no grass at all (Step T3a switch). */
+      enabled: true,
+      /** Tile size (m) and cell size (m): one tuft at most per cell. tile / cell must be a whole number (and every LOD stride must divide it). */
+      tile: 32,
+      cell: 0.5,
+      /** Single tufts per accepted meadow cell (Quality preset writes this). 1 = one tuft per cell, 4 = four. Far rings get dense / stride^2 (at least 1). */
+      dense: 1,
+      /** The extra (dense) tufts fade out with the camera distance: full size inside denseFade[0] m, nothing at denseFade[1] m. */
+      denseFade: [12, 26] as [number, number],
+      /** Tiles within `radius` (m) of the player exist, tiles beyond `keep` are removed (Quality grassRadius writes radius / keep / fade). */
+      radius: 35,
+      keep: 45,
+      /** At most this many tiles are made / asked at once. */
+      maxInFlight: 2,
+      /** Tufts shrink to nothing between these camera distances (m). */
+      fadeStart: 22,
+      fadeEnd: 33,
+      /** Tallest blade of a meadow tuft (m), the shortest tuft as a share of it, the tallest flower (m). */
+      tuft: { maxHeight: 0.24, min: 0.2, flowerMaxHeight: 0.24 },
+      /** Width of a tuft = its height scale x this. */
+      widthScale: 1.25,
+      /** LOD rings: `to` = up to this distance (m, nearest edge of the tile), `stride` = only every n-th cell gets a tuft (must divide tile / cell = 64: 1, 2, 4), `density` = blades per model, `size` = tuft width. Coarse-ring tufts are a subset of the near ring (nothing jumps). */
+      lods: [
+        { to: 10, stride: 1, density: 1, size: 1, clumpStride: 1, clumpDensity: 1, clumpSize: 1 },
+        { to: 20, stride: 2, density: 0.5, size: 1.4, clumpStride: 1, clumpDensity: 0.6, clumpSize: 1 },
+        { to: 35, stride: 4, density: 0.25, size: 2, clumpStride: 2, clumpDensity: 0.35, clumpSize: 1.35 },
+      ] as { to: number; stride: number; density: number; size: number; clumpStride: number; clumpDensity: number; clumpSize: number }[],
+      lodHysteresis: 0.12,
+      /** MEADOW PATCHES: noise of wavelength `scale` m; `coverage` = share of land that has grass; `edge` = softness; below `minValue` no grass; core from `coreAt`; `edgeScale` = size of a tuft at the very rim; `clumpChance` = bunch grass per clump cell inside patches. */
+      patch: { scale: 40, coverage: 0.8, edge: 0.2, minValue: 0.25, coreAt: 0.35, density: 1, clumpChance: 0.15, edgeScale: 0.5 },
+      /** BIG BUNCHES (tussocks): own grid (`cell` m); at most `maxHeight` m high, width = height x `width`; the seed-plume bunch is `seedTall` x taller. */
+      clump: { cell: 1.6, maxHeight: 0.25, width: 1.8, seedTall: 1.3 },
+      /** Chance per cell inside a patch (lush meadow = maxChance, thin = minChance). */
+      maxChance: 0.7,
+      minChance: 0.28,
+      /** Blades per tuft model are multiplied by this (Quality grassBlades). */
+      bladeDensity: 1,
+      /** false = no broad-leaf ground cover (leafy / clover patches become fine grass); false = no white flowers / pale seed grass. */
+      broadLeaf: false,
+      whiteFlowers: false,
+      /** Wildflowers: share of tufts with flowers inside a flower patch / scattered in the open meadow. */
+      flowerInPatch: 0.05,
+      flowerScatter: 0.002,
+      /** Steepest ground (rise / run) with grass; thins out from `slopeFadeFrom`. */
+      maxSlope: 0.45,
+      slopeFadeFrom: 0.28,
+      /** Grass thins out above these heights (m); colour goes from green to dry between dryFrom and dryTo. */
+      heightFadeStart: 200,
+      heightFadeEnd: 300,
+      dryFrom: 120,
+      dryTo: 280,
+      /** BEACH: no grass within `beachNone` m of the coast on the land side, full grass from `beachFull` m inland (the coast distance comes from the map). */
+      beachNone: 20,
+      beachFull: 150,
+      /** Free ground round roads: no tuft where the road weight (0..1, 1 = asphalt) is above this. */
+      roadMax: 0.02,
+      /** Ground height grid of a tile (m): heights, water and road weight are sampled on this grid and interpolated (much cheaper than sampling every cell). */
+      gridStep: 1,
+      /** Colour: `wind` = shader sway multiplier (Quality grassWind writes it; 0 = still air), `rootDark` kept for the models. */
+      look: { smoothBlades: true, bladeWidth: 1.1, strawShare: 0, yellowShare: 0, rootDark: 0.6, wind: 0, bladeVariation: 1 },
+      /** Blades per single-grass tuft (3-5 leaves each). */
+      single: { enabled: true, blades: [6, 9] as [number, number] },
+      /** Leaves of the ground-cover models (m, tallest point). */
+      leafy: { maxHeight: 0.16, trefoilHeight: 0.14 },
+      /** No grass while the camera is higher than this above the ground (m); no new tiles while the camera moves faster than `maxSpeed` (m/s). */
+      maxAboveGround: 25,
+      maxSpeed: 12,
+    },
+  },
   /** FLAT ROADS (Step 2): the list is hand-written test data; the road surface sits `lift` m above the plain. Roads must stay out of water. */
   roads: {
     lift: 0.35,

@@ -16,6 +16,8 @@ import { BdRegions, setBdRegions, type RegionFile } from '../src/terrain/BdRegio
 import { gameToLatLon, setGeoOrigin } from '../src/geo/GameGeo';
 import { CoordHud } from '../src/ui/CoordHud';
 import { MiniMap } from '../src/ui/MiniMap';
+import { GrassAssets, GrassManager, GrassPlacer, GrassTileSource } from '../src/vegetation';
+import { GRASS_STRIDE } from '../src/vegetation/TreeTypes';
 
 // Bangladesh map rasters (public/data) - the same files the browser loads
 const dataDir = new URL('../public/data/', import.meta.url);
@@ -274,5 +276,120 @@ check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(
 }
 
 world.dispose();
+// ---------------------------------------------------------------- Step T3a: grass
+{
+  const G = Config.vegetation.grass;
+  const T = world.terrain;
+  const placer = new GrassPlacer(T, Config.world.seed);
+  placer.mul = 1;
+  placer.dense = 1;
+  const S = GRASS_STRIDE;
+  const wxz = (d: Float32Array, k: number, tx: number, tz: number): [number, number] => [tx * G.tile + d[k * S], tz * G.tile + d[k * S + 2]];
+
+  // Khulna open land, two tiles: some grass, deterministic, flags are 0 or 1 (no dense extras at dense = 1)
+  const a = placer.place(2, 3, 1);
+  const a2 = placer.place(2, 3, 1);
+  check(a.length > 0 && a.length % S === 0, `grass tile (2,3) near Khulna has ${a.length / S} tufts / clumps`);
+  check(a.length === a2.length && a.every((v, i) => v === a2[i]), 'grass placement is deterministic');
+  let badFlag = 0;
+  for (let k = 0; k < a.length / S; k++) if (a[k * S + 7] !== 0 && a[k * S + 7] !== 1) badFlag++;
+  check(badFlag === 0, 'dense = 1: only flag 0 (tuft) and 1 (clump)');
+
+  // a coarse ring (stride 2 / 4) is a subset of the fine ring (nothing jumps when a tile changes ring)
+  const keyOf = (d: Float32Array, k: number): string => `${d[k * S].toFixed(4)}:${d[k * S + 2].toFixed(4)}`;
+  const fine = new Set<string>();
+  for (let k = 0; k < a.length / S; k++) fine.add(keyOf(a, k));
+  let notSub = 0;
+  for (const st of [2, 4]) {
+    const c = placer.place(2, 3, st);
+    for (let k = 0; k < c.length / S; k++) if (!fine.has(keyOf(c, k))) notSub++;
+  }
+  check(notSub === 0, 'coarse LOD rings (stride 2, 4) are a subset of the fine ring');
+
+  // never on a road or in water; height matches the terrain
+  const sm = T.makeSample();
+  let onRoad = 0, inWater = 0, badH = 0, n = 0, maxDh = 0;
+  const tiles: [number, number][] = [[0, 0], [0, -1], [-1, 0], [1, 1], [-25, 0], [25, 5], [38, 2], [40, 2], [41, 3], [0, 31], [0, -32], [2, 3]];
+  for (const [tx, tz] of tiles) {
+    const d = placer.place(tx, tz, 1);
+    for (let k = 0; k < d.length / S; k++) {
+      const [x, z] = wxz(d, k, tx, tz);
+      n++;
+      if (T.roadWeight(x, z) > 0.1) onRoad++;
+      T.sample(x, z, sm);
+      if (!Number.isNaN(sm.water) && sm.h < sm.water) inWater++;
+      const dh = Math.abs(sm.h - 0.03 - d[k * S + 1]);
+      if (dh > maxDh) maxDh = dh;
+      if (dh > 0.35) badH++;
+    }
+  }
+  check(n > 0 && onRoad === 0, `no grass on the roads (${n} tufts in ${tiles.length} tiles, ${onRoad} on a road)`);
+  check(inWater === 0, `no grass under water (${inWater} of ${n})`);
+  check(badH === 0, `grass sits on the ground (largest height error ${maxDh.toFixed(2)} m, ${badH} above 0.35 m)`);
+
+  // the sea and the river have no grass: scan for open sea, and count tufts on the river tile
+  const map = getBdMap();
+  if (map) {
+    let seaX = NaN, seaZ = NaN;
+    for (let z = 20_000; z < 200_000 && Number.isNaN(seaX); z += 1000) if (map.land(0, z) < 0.05 && map.foreign(0, z) < 0.05 && map.coast(0, z) > 3000) { seaX = 0; seaZ = z; }
+    if (!Number.isNaN(seaX)) {
+      const d = placer.place(Math.floor(seaX / G.tile), Math.floor(seaZ / G.tile), 1);
+      check(d.length === 0, `no grass in the open sea at (${seaX}, ${seaZ})`);
+    } else check(false, 'found open sea south of Khulna for the grass test');
+    let riverTufts = 0, riverTiles = 0;
+    for (let x = 1100; x < 1700; x += G.tile) {
+      const tx = Math.floor(x / G.tile);
+      const d = placer.place(tx, 0, 1);
+      riverTiles++;
+      for (let k = 0; k < d.length / S; k++) {
+        const [px, pz] = wxz(d, k, tx, 0);
+        T.sample(px, pz, sm);
+        if (!Number.isNaN(sm.water)) riverTufts++;
+      }
+    }
+    check(riverTufts === 0, `no grass on the water of the river (${riverTiles} tiles at x 1100..1700, ${riverTufts} tufts on water)`);
+  }
+
+  // dense extras: dense = 4 adds flag-4 tufts (about 3 per tuft), keeps the flag-0 tufts, never a flag-4 in the coarse rings
+  placer.dense = 4;
+  const dn = placer.place(2, 3, 1);
+  let f0 = 0, f4 = 0;
+  for (let k = 0; k < dn.length / S; k++) { const f = dn[k * S + 7]; if (f === 0) f0++; else if (f === 4) f4++; }
+  let a0 = 0;
+  for (let k = 0; k < a.length / S; k++) if (a[k * S + 7] === 0) a0++;
+  check(f0 === a0 && f4 > 2 * a0 && f4 <= 3 * a0, `dense = 4: ${f0} tufts (same as dense 1) + ${f4} extras`);
+  check(placer.place(2, 3, 2).every((_, i, arr) => i % S !== 7 || arr[i] !== 4), 'no extra tufts in the coarse rings');
+  placer.dense = 1;
+
+  // Quality mul thins the SAME set (a subset)
+  placer.mul = 0.5;
+  const th = placer.place(2, 3, 1);
+  let thNot = 0;
+  for (let k = 0; k < th.length / S; k++) if (!fine.has(keyOf(th, k))) thNot++;
+  check(th.length < a.length && thNot === 0, `Quality mul 0.5: ${th.length / S} of ${a.length / S} tufts, all of them from the full set`);
+  placer.mul = 1;
+
+  // the manager builds tiles round a player on land (headless: the atlas is null, models and instancing still work), fast travel makes none, high flight removes them
+  const root = new THREE.Group();
+  const assets = new GrassAssets();
+  const src = new GrassTileSource(T, Config.world.seed);
+  const gm = new GrassManager(root, src, assets);
+  const ground = (x: number, z: number): number => T.heightAt(x, z);
+  const px = 70, pz = 80, py = ground(px, pz) + 1.7;
+  for (let f = 0; f < 120; f++) { src.pump(); await Promise.resolve(); gm.update(0.05, px, py, pz, ground); }
+  check(gm.tileCount > 0 && gm.meshCount > 0 && gm.tuftCount > 0, `grass manager: ${gm.tileCount} tiles, ${gm.meshCount} meshes, ${gm.tuftCount} tufts round the player`);
+  let far = 0;
+  root.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh && Math.hypot(o.position.x + G.tile / 2 - px, o.position.z + G.tile / 2 - pz) > G.keep + G.tile) far++; });
+  check(far === 0, 'no grass tile beyond the keep distance');
+  for (let f = 0; f < 10; f++) { src.pump(); await Promise.resolve(); gm.update(0.05, px, py + 60, pz, ground); }
+  check(gm.tileCount === 0 && gm.meshCount === 0, 'camera high above the ground (free-fly): all grass tiles are removed');
+  for (let f = 0; f < 120; f++) { src.pump(); await Promise.resolve(); gm.update(0.05, px, py, pz, ground); }
+  check(gm.tileCount > 0, 'grass comes back when the camera is low again');
+  gm.dispose();
+  check(root.children.length === 0 && gm.tileCount === 0, 'grass manager dispose frees every tile');
+  assets.dispose();
+  src.dispose();
+}
+
 console.log(fail === 0 ? '\nALL PASSED' : `\n${fail} FAILED`);
 process.exit(fail === 0 ? 0 : 1);

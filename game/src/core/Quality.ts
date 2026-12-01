@@ -289,7 +289,20 @@ export function initQuality(): QualitySettings {
     // same fog (about 95 % at the load radius) at the shorter radius: hides the pop-in of chunks
     Config.environment.fogDensity *= PRESETS.high.lodDistances[3] / p.lodDistances[3];
   }
-  // entity counts (main thread; the chunk workers get treeMul / rockMul / grassMul / treeMaxLod in their request messages, see ChunkLoader)
+  // grass (Step T3a): blade count, wind and draw radius of the preset (read by GrassAssets / GrassManager; grassMul / grassDense are read by the grass placement)
+  const G = Config.vegetation.grass;
+  G.bladeDensity = p.grassBlades;
+  G.look.wind = p.grassWind;
+  if (p.grassRadius !== PRESETS.high.grassRadius) {
+    const r = p.grassRadius;
+    G.radius = r;
+    G.keep = r + 20;
+    G.fadeEnd = r - 2;
+    G.fadeStart = r - 30;
+    // the near ring keeps its size; the middle ring is squeezed in proportion, the last ring ends at the radius
+    G.lods[1].to = Math.round(G.lods[1].to * Math.min(1, (r - 40) / (PRESETS.high.grassRadius - 40)) + 0.0001);
+    G.lods[2].to = r;
+  }
   (Q as { choice?: QualityChoice }).choice = choice;
   return Q;
 }

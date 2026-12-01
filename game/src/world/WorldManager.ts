@@ -3,7 +3,8 @@ import { Config } from '../core/Config';
 import type { Bus } from '../core/EventBus';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { BdTerrain, TerrainPhysics } from '../terrain';
-import { WaterMaterial, type SkyUniforms } from '../water';
+import { WaterMaterial, HorizonSea, type SkyUniforms } from '../water';
+import { getBdMap } from '../terrain/BdMap';
 import { GroundMaterial } from '../terrain/GroundMaterial';
 import { FloatingOrigin } from './FloatingOrigin';
 import { LOAD_DISTANCE, selectLod } from './LOD';
@@ -60,6 +61,8 @@ export class WorldManager {
   private roadMat = new THREE.MeshLambertMaterial({ color: 0x2a2b2e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   private dashMat = new THREE.MeshLambertMaterial({ color: 0xe8e8e0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   private farGround: THREE.Mesh;
+  /** Flat sea beyond the loaded chunks (Step T2); null without a map or when switched off in Config.horizonSea. */
+  readonly horizonSea: HorizonSea | null = null;
   private builtTotal = 0;
   private disposedTotal = 0;
   private unloadingNow = 0;
@@ -73,12 +76,19 @@ export class WorldManager {
 
     this.farGround = new THREE.Mesh(
       new THREE.PlaneGeometry(200_000, 200_000).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x4d6b2e }),
+      new THREE.MeshBasicMaterial({ color: 0x4d6b2e, depthWrite: false }), // no depth write + drawn first: the horizon sea (y = 0) is seen over it even where the fake plane is higher
     );
+    this.farGround.renderOrder = -500;
     this.farGround.position.y = 0;
     this.farGround.frustumCulled = false;
     this.farGround.name = 'FarGround';
     scene.add(this.farGround);
+
+    const bd = getBdMap();
+    if (bd && Config.horizonSea.enabled) {
+      this.horizonSea = new HorizonSea(this.water, bd);
+      this.root.add(this.horizonSea.mesh);
+    }
   }
 
   /** Call every frame, after the camera moved. */
@@ -113,7 +123,8 @@ export class WorldManager {
     this.speed = this.vel.length();
 
     this.water.update(time, this.origin.origin.x, this.origin.origin.z);
-    // far horizon: flat plane just under the ground (green) or at the sea surface (blue) where the camera is; replaced by a real horizon sea later
+    this.horizonSea?.update(this.playerWorld.x, this.playerWorld.z);
+    // far horizon: flat plane just under the ground (green) or at the sea surface (blue) where the camera is; the real far sea is HorizonSea (Step T2)
     const gh = this.terrain.heightAt(this.playerWorld.x, this.playerWorld.z);
     const overSea = gh < -0.3;
     (this.farGround.material as THREE.MeshBasicMaterial).color.setHex(overSea ? 0x2c5b7a : 0x4d6b2e);
@@ -409,6 +420,7 @@ export class WorldManager {
     if (this.ground) this.ground.dispose(); else this.terrainMat.dispose();
     this.roadMat.dispose();
     this.dashMat.dispose();
+    if (this.horizonSea) { this.root.remove(this.horizonSea.mesh); this.horizonSea.dispose(); }
     this.farGround.geometry.dispose();
     (this.farGround.material as THREE.Material).dispose();
     this.scene.remove(this.farGround);

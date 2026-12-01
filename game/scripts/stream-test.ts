@@ -8,7 +8,8 @@ import { PhysicsWorld } from '../src/physics/PhysicsWorld';
 import { WorldManager } from '../src/world/WorldManager';
 import { Config } from '../src/core/Config';
 import { chunkName, insidePlayable } from '../src/world/WorldGrid';
-import { BdMap, setBdMap, type BdMeta } from '../src/terrain/BdMap';
+import { BdMap, setBdMap, getBdMap, type BdMeta } from '../src/terrain/BdMap';
+import { holeFragment } from '../src/water/HorizonSea';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { BdRegions, setBdRegions, type RegionFile } from '../src/terrain/BdRegions';
@@ -193,6 +194,74 @@ check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(
   for (const [n, x, z] of names) check(CoordHud.placeName(x, z) === `${n} Division`, `place name at ${n}: "${CoordHud.placeName(x, z)}"`);
   check(CoordHud.placeName(0, 140000) === 'Bay of Bengal', `place name in the sea: "${CoordHud.placeName(0, 140000)}"`);
   check(CoordHud.placeName(-60000, -400000) === 'Outside Bangladesh', `place name in India: "${CoordHud.placeName(-60000, -400000)}"`);
+}
+
+// Step T2: horizon sea (flat sea beyond the chunks, from the map's sea mask) + offshore sea floor shape
+{
+  const bd = getBdMap()!;
+  const hs = world.horizonSea;
+  check(!!hs && hs.stats.quads > 100, `horizon sea exists: ${hs?.stats.quads} quads (${hs?.stats.nearQuads} near the coast, ${hs?.stats.mergedQuads} merged deep-water runs), ${hs?.stats.cellsSea} of ${hs?.stats.cells} cells`);
+  if (hs) {
+    const g = hs.mesh.geometry, pos = g.getAttribute('position'), ox = hs.mesh.position.x, oz = hs.mesh.position.z;
+    check(g.getAttribute('aDepth').count === pos.count && g.getAttribute('aFlow').count === pos.count && g.getAttribute('aStep').count === pos.count, 'horizon sea has the water attributes (aDepth, aFlow, aStep)');
+    check(pos.count < 400_000, `horizon sea is small: ${pos.count} vertices`);
+    // faces up (CCW from above)
+    const ix = g.index!;
+    let down = 0;
+    for (let q = 0; q < Math.min(ix.count, 6000); q += 3) {
+      const a = ix.getX(q), b = ix.getX(q + 1), c = ix.getX(q + 2);
+      const e1x = pos.getX(b) - pos.getX(a), e1z = pos.getZ(b) - pos.getZ(a), e2x = pos.getX(c) - pos.getX(a), e2z = pos.getZ(c) - pos.getZ(a);
+      if (e1z * e2x - e1x * e2z <= 0) down++; // y component of cross(e1, e2) = e1z*e2x - e1x*e2z
+    }
+    check(down === 0, 'horizon sea triangles face up');
+    const covered = (x: number, z: number): boolean => {
+      for (let q = 0; q < pos.count; q += 4) {
+        const x0 = pos.getX(q) + ox, z0 = pos.getZ(q) + oz, x1 = pos.getX(q + 3) + ox, z1 = pos.getZ(q + 3) + oz;
+        if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return true;
+      }
+      return false;
+    };
+    check(covered(0, 140000), 'horizon sea covers the Bay of Bengal (0, 140 km)');
+    check(covered(0, 250000), 'horizon sea covers the open sea 250 km south of Khulna');
+    check(!covered(91289, -106093), 'no horizon sea over Dhaka');
+    check(!covered(-60000, -400000) || bd.seaCoast(-60000, -400000) >= 0, 'no horizon sea over India (-60 km, -400 km)');
+    check(!covered(0, 0) && !covered(2000, 0), 'no horizon sea over Khulna and the river 2 km east');
+    check(hs.stats.z1 > bd.meta.z0 + bd.meta.rows * bd.meta.cell + 100000, `the sea mesh goes ${(Math.round((hs.stats.z1 - (bd.meta.z0 + bd.meta.rows * bd.meta.cell)) / 1000))} km beyond the raster edge`);
+    cam.position.set(1234, 20, -777);
+    for (let i = 0; i < 5; i++) step(1 / 60);
+    const hl = hs.hole;
+    check(Math.abs(hl.x - world.playerWorld.x) < 1e-6 && Math.abs(hl.z - world.playerWorld.z) < 1e-6 && hl.r === Config.horizonSea.holeR && hl.fade > hl.r, `the hole follows the player (${hl.x.toFixed(0)}, ${hl.z.toFixed(0)}), r ${hl.r} m, fade to ${hl.fade} m`);
+    check(holeFragment('uniform float uTime;\nvoid main() {\n  gl_FragColor = vec4(colU, mix(0.9, 1.0, F));\n  gl_FragColor = vec4(col, alpha);\n}').includes('discard'), 'hole patch fits the water fragment shader');
+    check(hs.mesh.material instanceof THREE.ShaderMaterial && (hs.mesh.material as THREE.ShaderMaterial).fragmentShader.includes('uHoleC') && (hs.mesh.material as THREE.ShaderMaterial).uniforms.uSunDir === sky.uSunDir, 'horizon material = water shader with hole, shares the sky uniforms');
+  }
+  // sea floor: unchanged near the coast, shaped (x0.35 .. x1.35) offshore, always under water, same answer twice
+  const T = Config.terrain;
+  let zc = 0;
+  while (zc < 300000 && !(bd.coast(0, zc) > 0 && Math.max(bd.land(0, zc), bd.foreign(0, zc)) < 0.3)) zc += 250;
+  const sp = world.terrain.makeSample();
+  let nearOk = true, farOk = true, varied = 0, minF = 9, maxF = 0, wet = true, prevSeed = 0;
+  for (let k = 0; k < 400; k++) {
+    const x = (k % 20) * 700 - 7000, z = zc + 200 + Math.floor(k / 20) * 600;
+    const c = bd.coast(x, z);
+    if (!(c > 0) || Math.max(bd.land(x, z), bd.foreign(x, z)) > 0.1) continue;
+    world.terrain.sample(x, z, sp);
+    const base = T.seabedMin + Math.min(c, T.seabedFarM) * T.seabedSlope;
+    if (c < T.seabedVarStartM) { if (Math.abs(sp.h + base) > 1e-6) nearOk = false; }
+    else {
+      const f = -sp.h / base;
+      minF = Math.min(minF, f); maxF = Math.max(maxF, f);
+      if (-sp.h < T.seabedMin - 1e-6 || f > 1.35 + 1e-6 || (f < 0.35 - 1e-6 && -sp.h > T.seabedMin + 1e-6)) farOk = false;
+      if (Math.abs(f - 1) > 0.05) varied++;
+      prevSeed += sp.h;
+    }
+    if (!(sp.water === 0)) wet = false;
+  }
+  check(nearOk, `sea floor within ${T.seabedVarStartM} m of the coast = the old slope exactly`);
+  check(farOk && varied > 20, `offshore sea floor varies: depth factor ${minF.toFixed(2)} .. ${maxF.toFixed(2)} of the slope depth (${varied} points differ by > 5 %), never above 0.6 m deep, never over x1.35`);
+  check(wet, 'the offshore sea has a water surface at level 0 everywhere');
+  const s2 = world.terrain.makeSample();
+  world.terrain.sample(-3000, zc + 9000, sp); world.terrain.sample(-3000, zc + 9000, s2);
+  check(sp.h === s2.h, 'sea floor is deterministic');
 }
 
 world.dispose();

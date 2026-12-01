@@ -1,5 +1,6 @@
 import { Config } from '../core/Config';
 import { Noise2D } from './Noise';
+import { seabedFactor } from './SeaBed';
 import { BdMap, getBdMap } from './BdMap';
 import type { TerrainSample } from './Lakes';
 import { RoadNetwork } from '../roads';
@@ -74,7 +75,12 @@ export class BdTerrain implements ElevationSource {
       if (hill > 20) landH += this.noise.noise(x / 90, z / 90) * Math.min(8, hill * 0.05);
     }
     // sea floor: slopes gently away from the coast
-    const seaH = -(T.seabedMin + Math.min(coast > 0 ? coast : 0, T.seabedFarM) * T.seabedSlope);
+    let seaDepth = T.seabedMin + Math.min(coast > 0 ? coast : 0, T.seabedFarM) * T.seabedSlope;
+    if (t < 1 && coast > T.seabedVarStartM) { // Step T2: offshore the floor is no plain slope (shelves, banks, deeper patches)
+      const w = sm(T.seabedVarStartM, T.seabedVarFullM, coast);
+      seaDepth = Math.max(T.seabedMin, seaDepth * (1 + w * (seabedFactor(this.noise, x, z) - 1)));
+    }
+    const seaH = -seaDepth;
     let h = seaH + (landH - seaH) * t;
     let water = NaN;
 

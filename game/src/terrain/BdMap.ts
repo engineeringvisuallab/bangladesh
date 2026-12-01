@@ -43,6 +43,22 @@ export class BdMap {
   coast(x: number, z: number): number { return (this.bil(this.b, 1, x, z) - 128) * this.meta.coastStepM; }
   /** 0..1 foreign land (outside Bangladesh). */
   foreign(x: number, z: number): number { return this.bil(this.b, 2, x, z) / 255; }
+
+  /**
+   * Fast nearest-pixel sea test for the horizon sea (Step T2): distance to the coast (m, >= 0) if the point is open sea, -1 if it is land
+   * (Bangladesh, foreign land or river). Outside the raster the nearest edge pixel is used, so the sea goes on beyond the map edge.
+   */
+  seaCoast(x: number, z: number): number {
+    const m = this.meta;
+    let i = Math.floor((x - m.x0) / m.cell), j = Math.floor((z - m.z0) / m.cell);
+    i = i < 0 ? 0 : i >= m.cols ? m.cols - 1 : i;
+    j = j < 0 ? 0 : j >= m.rows ? m.rows - 1 : j;
+    const o = (j * m.cols + i) * 4;
+    if (this.a[o] > 76 || this.b[o + 2] > 76) return -1; // Bangladesh land or foreign land
+    const c = this.b[o + 1];
+    if (c <= 128) return -1;
+    return (c - 128) * m.coastStepM;
+  }
 }
 
 let current: BdMap | null = null;

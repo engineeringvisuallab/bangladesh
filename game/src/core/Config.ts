@@ -22,15 +22,27 @@ export const Config = {
     plainBase: 3.2, plainSlopePerKm: 0.085, plainMin: 1.2, plainMax: 60,
     /** Sea floor: depth at the coast (m), slope (m per m offshore), distance after which it stays flat (m). */
     seabedMin: 0.6, seabedSlope: 0.0035, seabedFarM: 12_000,
+    /** Offshore sea floor variation (Step T2, from the old city game's sea floor noise): none up to `seabedVarStartM` from the coast, full at `seabedVarFullM`; depth changes by x0.35 .. x1.35 (shelves, banks, deeper patches). Approximate, not surveyed. */
+    seabedVarStartM: 2_500, seabedVarFullM: 6_000,
     /** Rivers: water surface = min(plain * riverLevelFactor, distance from coast * riverLevelPerM); bank depth under the surface (m), extra depth in the middle (m), flow towards the south (m/s). */
     riverLevelFactor: 0.55, riverLevelPerM: 0.0003, riverBank: 1.0, riverDepth: 5.0, riverFlow: 0.7,
   },
+  /** HORIZON SEA (Step T2): flat sea beyond the loaded chunks, built from the map's sea mask. Hole round the player (no horizon sea within `holeR`, fades in up to `fadeR`: chunks load to 1000 m); cells of `cell` m; within `nearCoastM` of the coast each cell is its own quad (depth fades to the shore), farther out up to `maxRun` cells are merged; the sea goes on `margin` m beyond the map raster. */
+  horizonSea: { enabled: true, cell: 500, nearCoastM: 4_000, maxRun: 16, holeR: 900, fadeR: 1_000, margin: 150_000 },
   /** FLAT ROADS (Step 2): the list is hand-written test data; the road surface sits `lift` m above the plain. Roads must stay out of water. */
   roads: {
     lift: 0.35,
     list: [
       // Khulna main road: straight, flat, north - south, 4 km, 14 m wide (2 lanes) + 4 m gravel shoulder each side
       { id: 'khulna-main', pts: [[24, -2000], [24, 2000]], halfWidth: 7, shoulder: 4 },
+      // Step 2b: small grid around it (hand-written test data; the river is at x ~ 1300, so everything stays at x <= 800)
+      { id: 'khulna-west', pts: [[-800, -1500], [-800, 1500]], halfWidth: 7, shoulder: 4 },
+      { id: 'khulna-east', pts: [[800, -1500], [800, 1500]], halfWidth: 7, shoulder: 4 },
+      { id: 'khulna-cross-n', pts: [[-1600, -1000], [800, -1000]], halfWidth: 7, shoulder: 4 },
+      { id: 'khulna-cross-mid', pts: [[-1600, 0], [800, 0]], halfWidth: 7, shoulder: 4 },
+      { id: 'khulna-cross-s', pts: [[-1600, 1000], [800, 1000]], halfWidth: 7, shoulder: 4 },
+      // a road with bends (tests the corner patches): from the west road down and round to the east
+      { id: 'khulna-bend', pts: [[-800, 1500], [-800, 1900], [-400, 2300], [300, 2300]], halfWidth: 7, shoulder: 4 },
     ] as { id: string; pts: [number, number][]; halfWidth: number; shoulder: number }[],
   },
   /** Draw / unload distances (m) of the streaming system (master prompt section 4). The last one is the load radius; beyond it detail is unloaded. */

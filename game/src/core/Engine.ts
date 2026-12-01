@@ -27,11 +27,12 @@ import { bindVisibility } from './Lifecycle';
 import { HUD } from '../ui/HUD';
 import { Subtitles } from '../ui/Subtitles';
 import { WorldManager } from '../world/WorldManager';
-import { loadBdFinerRegions, loadBdMap, loadBdRegions, setBdFinerRegions, setBdMap, setBdRegions } from '../terrain';
+import { loadBdRoadLines, loadBdFinerRegions, loadBdMap, loadBdRegions, setBdFinerRegions, setBdMap, setBdRegions } from '../terrain';
 import { CoordHud } from '../ui/CoordHud';
 import { MiniMap } from '../ui/MiniMap';
 import { setGeoOrigin } from '../geo/GameGeo';
 import { Config } from './Config';
+import { RoadLines, setBdRoadLines } from '../roads/RoadLines';
 import { EventBus, type Bus, type EngineEvents } from './EventBus';
 import { GameLoop } from './GameLoop';
 import { Time } from './Time';
@@ -111,6 +112,8 @@ export class Engine {
     setGeoOrigin(bdMap.meta.originUtm46N);
     const regions = await loadBdRegions(); // division / district names for the coordinate readout (optional)
     setBdRegions(regions.divisions, regions.districts);
+    const roadFile = await loadBdRoadLines(); // real road centre lines (optional)
+    setBdRoadLines(roadFile && Config.roadLines.enabled ? new RoadLines(roadFile, Config.roadLines) : null);
     // thana + union names (4 MB): NOT awaited, the game starts first and the readout adds the two lines when they arrive
     void loadBdFinerRegions().then((f) => setBdFinerRegions(f.thanas, f.unions)).catch(() => undefined);
     bootMark('map loaded');

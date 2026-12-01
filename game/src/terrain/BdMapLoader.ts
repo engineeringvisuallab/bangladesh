@@ -1,5 +1,6 @@
 import { BdMap, type BdMeta } from './BdMap';
 import { BdRegions, type RegionFile } from './BdRegions';
+import type { RoadLineFile } from '../roads/RoadLines';
 
 async function pixels(url: string): Promise<Uint8ClampedArray> {
   const res = await fetch(url);
@@ -42,4 +43,10 @@ export async function loadBdFinerRegions(): Promise<{ thanas: BdRegions | null; 
   };
   const [thanas, unions] = await Promise.all([get('bd_thanas.json'), get('bd_unions.json')]);
   return { thanas, unions };
+}
+
+/** Browser: loads bd_roads.json (road centre lines, 0.1 MB). A missing file is not an error (no road lines). */
+export async function loadBdRoadLines(): Promise<RoadLineFile | null> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  try { const r = await fetch(`${base}data/bd_roads.json`); return r.ok ? ((await r.json()) as RoadLineFile) : null; } catch { return null; }
 }

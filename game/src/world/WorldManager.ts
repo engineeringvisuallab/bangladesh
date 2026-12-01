@@ -13,6 +13,7 @@ import { chunkKey, chunkName, chunkOriginX, chunkOriginZ, distanceToChunk, playa
 import { maxAltitude } from './MapLimit';
 import { GrassAssets, GrassManager, GrassTileSource, windGust } from '../vegetation';
 import { Q } from '../core/Quality';
+import { getBdRoadLines } from '../roads/RoadLines';
 
 /** Live numbers for the optional debug overlay (F3). */
 export interface WorldStats {
@@ -61,6 +62,8 @@ export class WorldManager {
   private ground: GroundMaterial | null = GroundMaterial.available ? new GroundMaterial() : null;
   private terrainMat: THREE.MeshLambertMaterial = this.ground ? this.ground.material : new THREE.MeshLambertMaterial({ vertexColors: true });
   private roadMat = new THREE.MeshLambertMaterial({ color: 0x2a2b2e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  /** Real road centre lines (Step 2d): flat colour, no lighting, a little in front of the ground. */
+  private lineMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   private dashMat = new THREE.MeshLambertMaterial({ color: 0xe8e8e0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   private farGround: THREE.Mesh;
   /** Flat sea beyond the loaded chunks (Step T2); null without a map or when switched off in Config.horizonSea. */
@@ -381,6 +384,12 @@ export class WorldManager {
       }
     }
 
+    const rl = getBdRoadLines(); // real road centre lines (Step 2d), every LOD
+    if (rl) {
+      const lg = rl.buildChunk(ox, oz, S, (x, z) => T.heightAt(x, z));
+      if (lg) { group.add(new THREE.Mesh(lg, this.lineMat)); geos.push(lg); }
+    }
+
     this.root.add(group);
     this.chunks.set(key, { cx, cz, lod, group, geos });
     this.builtTotal++;
@@ -444,6 +453,7 @@ export class WorldManager {
     if (this.ground) this.ground.dispose(); else this.terrainMat.dispose();
     this.roadMat.dispose();
     this.dashMat.dispose();
+    this.lineMat.dispose();
     if (this.horizonSea) { this.root.remove(this.horizonSea.mesh); this.horizonSea.dispose(); }
     this.farGround.geometry.dispose();
     (this.farGround.material as THREE.Material).dispose();

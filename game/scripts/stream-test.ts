@@ -15,6 +15,7 @@ import { PNG } from 'pngjs';
 import { BdRegions, getBdDistricts, setBdFinerRegions, setBdRegions, type RegionFile } from '../src/terrain/BdRegions';
 import { gameToLatLon, setGeoOrigin } from '../src/geo/GameGeo';
 import { CoordHud } from '../src/ui/CoordHud';
+import { RoadLines, setBdRoadLines, type RoadLineFile } from '../src/roads/RoadLines';
 import { MiniMap } from '../src/ui/MiniMap';
 import { GrassAssets, GrassManager, GrassPlacer, GrassTileSource } from '../src/vegetation';
 import { GRASS_STRIDE } from '../src/vegetation/TreeTypes';
@@ -222,6 +223,30 @@ check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(
   for (let i = 0; i < 2000; i++) CoordHud.adminLines(-90000 + i * 90, -170000 + (i % 40) * 60);
   const ms = performance.now() - t0;
   check(ms < 1500, `2000 union + thana lookups in ${ms.toFixed(0)} ms (the readout asks 10 times a second)`);
+}
+
+// Step 2d-ROADS: real road centre lines (BGD_roads shapefile), ribbon per chunk, class readout
+{
+  const file = JSON.parse(readFileSync(new URL('bd_roads.json', dataDir), 'utf8')) as RoadLineFile;
+  const rl = new RoadLines(file, Config.roadLines);
+  setBdRoadLines(rl);
+  const trailCount = file.lines.filter((l) => l.c === 3).length;
+  check(file.lines.length === 885 && trailCount > 300 && rl.count > 1000, `road file: ${file.lines.length} lines (${trailCount} trails, not drawn), ${rl.count} segments`);
+  const prim = file.lines.find((l) => l.c === 0)!;
+  const px = prim.p[0], pz = prim.p[1];
+  check(rl.nearest(px, pz, 25)?.name === 'Primary Route' && rl.nearest(px + 5000, pz + 5000, 25) === null, 'nearest road on a primary line vertex = Primary Route, none 7 km away');
+  check(CoordHud.roadLine(px, pz) === 'Road: Primary Route' && CoordHud.roadLine(0, 140000) === null, `HUD road line: "${CoordHud.roadLine(px, pz)}"`);
+  const S = Config.world.chunkSize, ox = Math.floor(px / S) * S, oz = Math.floor(pz / S) * S;
+  const g = rl.buildChunk(ox, oz, S, () => 3);
+  const posA = g?.getAttribute('position'), idxA = g?.getIndex();
+  let up = 0, down = 0;
+  if (posA && idxA) for (let i = 0; i < idxA.count; i += 3) {
+    const a = idxA.getX(i), b = idxA.getX(i + 1), c = idxA.getX(i + 2);
+    const ny = (posA.getZ(b) - posA.getZ(a)) * (posA.getX(c) - posA.getX(a)) - (posA.getX(b) - posA.getX(a)) * (posA.getZ(c) - posA.getZ(a));
+    if (ny > 0) up++; else down++;
+  }
+  check(!!g && up > 0 && down === 0, `road chunk ribbon: ${up} triangles face up, ${down} face down, height ${posA ? posA.getY(0).toFixed(2) : '-'} m (terrain 3 + lift ${Config.roadLines.lift})`);
+  check(rl.buildChunk(0, 140000 - 140000 % S + 100000, S, () => 0) === null, 'no road ribbon in an empty (sea) chunk');
 }
 
 // Step T2: horizon sea (flat sea beyond the chunks, from the map's sea mask) + offshore sea floor shape

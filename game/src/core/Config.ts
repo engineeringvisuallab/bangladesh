@@ -106,6 +106,8 @@ export const Config = {
       maxSpeed: 12,
     },
   },
+  /** REAL ROAD CENTRE LINES (Step 2d, from the BGD_roads shapefile): a thin ribbon on the ground, no road surface. `trails` = also draw the 350 'Trail' lines. */
+  roadLines: { enabled: true, width: 3, lift: 0.25, step: 15, trails: false },
   /** FLAT ROADS (Step 2): the list is hand-written test data; the road surface sits `lift` m above the plain. Roads must stay out of water. */
   roads: {
     lift: 0.35,

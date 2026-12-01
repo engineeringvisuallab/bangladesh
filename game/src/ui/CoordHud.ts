@@ -1,10 +1,12 @@
 import { UI_FONT } from './theme';
 import { txt } from '../i18n';
 import { formatLatLon, gameToLatLon, type LatLon } from '../geo/GameGeo';
+import { getBdRoadLines } from '../roads/RoadLines';
 import { getBdDistricts, getBdDivisions, getBdMap, getBdThanas, getBdUnions } from '../terrain';
 
 /**
- * Where-am-I readout (top right): game X / Y / Z (metres, x east, z south, y height above sea level), latitude / longitude, then
+ * Where-am-I readout (top right): game X / Y / Z (metres, x east, z south, y height above sea level), latitude / longitude, the road
+ * under you (line 3, only within 25 m of a road centre line), then
  * union, thana, district + division (each line only when its file is loaded and the point is on Bangladesh land). F2 shows / hides it.
  * Updates 10 times a second.
  */
@@ -51,6 +53,12 @@ export class CoordHud {
     return out;
   }
 
+  /** Line 3 of the readout: the real road centre line within 25 m (class only: the shapefile has no road name / number), or null. */
+  static roadLine(x: number, z: number): string | null {
+    const r = getBdRoadLines()?.nearest(x, z, 25) ?? null;
+    return r ? `${txt.coords.road}: ${r.name}` : null;
+  }
+
   update(dt: number, pos: () => { x: number; y: number; z: number }): void {
     if (!this.visible) return;
     this.acc += dt;
@@ -61,6 +69,7 @@ export class CoordHud {
     this.el.textContent = [
       `${txt.coords.x} ${p.x.toFixed(1)}   ${txt.coords.y} ${p.y.toFixed(1)}   ${txt.coords.z} ${p.z.toFixed(1)}`,
       formatLatLon(this.ll),
+      ...(CoordHud.roadLine(p.x, p.z) ?? []),
       ...CoordHud.adminLines(p.x, p.z),
       CoordHud.placeName(p.x, p.z),
     ].join('\n');

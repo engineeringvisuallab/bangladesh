@@ -170,6 +170,18 @@ check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(
   }
 }
 
+// Step T1: ground attribute for the ground shader: river cover, road weight (gravel shoulder), hill height; same count as the vertices
+{
+  const ch = world.root.getObjectByName(chunkName(0, 0)) as THREE.Group | undefined;
+  const mesh = ch?.children.find((c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).geometry.getAttribute('aGround')) as THREE.Mesh | undefined;
+  const g = mesh?.geometry;
+  const a = g?.getAttribute('aGround');
+  check(!!g && !!a && a.count === g.getAttribute('position').count && a.itemSize === 3, `ground attribute aGround exists (${a ? a.count : 0} vertices)`);
+  let maxRoad = 0, maxHill = 0, maxWet = 0;
+  if (a) for (let i = 0; i < a.count; i++) { maxWet = Math.max(maxWet, a.getX(i)); maxRoad = Math.max(maxRoad, a.getY(i)); maxHill = Math.max(maxHill, a.getZ(i)); }
+  check(maxRoad > 0.99 && maxHill < 1 && maxWet <= 1, `aGround values: road ${maxRoad.toFixed(2)} (road x=24 in this chunk), hill ${maxHill.toFixed(1)} m, river ${maxWet.toFixed(2)}`);
+}
+
 // Step 2c-HUD: latitude / longitude from game metres (reference values made with pyproj), and the division name
 {
   const near = (a: number, b: number, tol: number): boolean => Math.abs(a - b) < tol;

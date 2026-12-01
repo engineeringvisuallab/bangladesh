@@ -4,6 +4,7 @@ import type { Bus } from '../core/EventBus';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { BdTerrain, TerrainPhysics } from '../terrain';
 import { WaterMaterial, type SkyUniforms } from '../water';
+import { GroundMaterial } from '../terrain/GroundMaterial';
 import { FloatingOrigin } from './FloatingOrigin';
 import { LOAD_DISTANCE, selectLod } from './LOD';
 import { Seed } from './Seed';
@@ -53,7 +54,9 @@ export class WorldManager {
   private speed = 0;
   private sampleScratch = this.terrain.makeSample();
   private clampTmp = { x: 0, z: 0 };
-  private terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  /** Ground look (Step T1): painted textures + procedural colours; without a browser (headless test) plain vertex colours. */
+  private ground: GroundMaterial | null = GroundMaterial.available ? new GroundMaterial() : null;
+  private terrainMat: THREE.MeshLambertMaterial = this.ground ? this.ground.material : new THREE.MeshLambertMaterial({ vertexColors: true });
   private roadMat = new THREE.MeshLambertMaterial({ color: 0x2a2b2e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   private dashMat = new THREE.MeshLambertMaterial({ color: 0xe8e8e0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   private farGround: THREE.Mesh;
@@ -81,6 +84,7 @@ export class WorldManager {
   /** Call every frame, after the camera moved. */
   update(dt: number, time: number, camera: THREE.Object3D, clampCamera: boolean): void {
     this.origin.update(camera);
+    this.ground?.setOrigin(this.origin.origin.x, this.origin.origin.z);
     this.origin.toWorld(camera.position, this.playerWorld);
 
     if (clampCamera) {
@@ -249,6 +253,7 @@ export class WorldManager {
     const pos = new Float32Array(total * 3);
     const nor = new Float32Array(total * 3);
     const col = new Float32Array(total * 3);
+    const gnd = new Float32Array(total * 3); // aGround: river cover, road weight, hill height (see GroundMaterial)
     const heights = new Float32Array(vn * vn);
     const skirtDepth = Config.terrain.skirtDepth;
     let hasWater = false;
@@ -265,6 +270,9 @@ export class WorldManager {
         nor[i * 3] = nx / l; nor[i * 3 + 1] = ny / l; nor[i * 3 + 2] = nz / l;
         const wx = ox + ix * step, wz = oz + iz * step;
         this.colour(wx, wz, h, waterAt[i], col, i * 3);
+        gnd[i * 3] = Number.isNaN(waterAt[i]) ? Math.min(1, T.riverAt(wx, wz) * 2.5) : 1;
+        gnd[i * 3 + 1] = T.roadWeight(wx, wz);
+        gnd[i * 3 + 2] = T.hillAt(wx, wz);
         if (!Number.isNaN(waterAt[i])) hasWater = true;
       }
     }
@@ -277,6 +285,7 @@ export class WorldManager {
         pos[sk * 3] = pos[s * 3]; pos[sk * 3 + 1] = pos[s * 3 + 1] - skirtDepth; pos[sk * 3 + 2] = pos[s * 3 + 2];
         nor[sk * 3] = nor[s * 3]; nor[sk * 3 + 1] = nor[s * 3 + 1]; nor[sk * 3 + 2] = nor[s * 3 + 2];
         col[sk * 3] = col[s * 3]; col[sk * 3 + 1] = col[s * 3 + 1]; col[sk * 3 + 2] = col[s * 3 + 2];
+        gnd[sk * 3] = gnd[s * 3]; gnd[sk * 3 + 1] = gnd[s * 3 + 1]; gnd[sk * 3 + 2] = gnd[s * 3 + 2];
         sk++;
       }
       for (let k = 0; k < srcIdx.length - 1; k++) {
@@ -303,6 +312,7 @@ export class WorldManager {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aGround', new THREE.BufferAttribute(gnd, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.boundingBox = new THREE.Box3(new THREE.Vector3(0, -30, 0), new THREE.Vector3(S, 60, S));
     geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
@@ -396,7 +406,7 @@ export class WorldManager {
 
   dispose(): void {
     for (const key of [...this.chunks.keys()]) this.unload(key);
-    this.terrainMat.dispose();
+    if (this.ground) this.ground.dispose(); else this.terrainMat.dispose();
     this.roadMat.dispose();
     this.dashMat.dispose();
     this.farGround.geometry.dispose();

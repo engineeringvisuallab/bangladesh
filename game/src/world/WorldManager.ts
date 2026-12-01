@@ -249,10 +249,17 @@ export class WorldManager {
     }
     // build a few chunks per frame, nearest-to-predicted-position first
     let budget = Config.chunk.maxMeshesPerFrame;
-    while (budget-- > 0 && this.queue.length > 0) {
+    const rl = getBdRoadLines();
+    const S = Config.world.chunkSize;
+    const waiting: typeof this.queue = [];
+    while (budget > 0 && this.queue.length > 0) {
       const job = this.queue.shift()!;
+      // road tiles are loaded on demand: a chunk is built only when the road tiles under it have arrived (so it never misses its roads / trees-off-road)
+      if (rl && !rl.ensure(chunkOriginX(job.cx), chunkOriginZ(job.cz), chunkOriginX(job.cx) + S, chunkOriginZ(job.cz) + S)) { waiting.push(job); continue; }
+      budget--;
       this.build(job.cx, job.cz, job.lod);
     }
+    if (waiting.length) this.queue.unshift(...waiting);
   }
 
   private evaluate(px: number, pz: number): void {

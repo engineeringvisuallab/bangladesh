@@ -15,6 +15,10 @@ import * as THREE from 'three';
 /** `names` (optional, OSM file): road names; per line `n` = index into names (-1 / missing = no name), `b` = 1 OSM bridge, `l` = lanes, `h` = OSM highway type index. */
 export interface RoadLineFile { classes: string[]; names?: string[]; lines: { c: number; m: number; p: number[]; n?: number; b?: number; l?: number; h?: number }[] }
 
+/** Road TILES (make_bd_road_tiles.py): public/data/roads/index.json + r_<ix>_<iz>.json. The game loads only the tiles near the player. */
+export interface RoadTileIndex { tile: number; classes: string[]; tiles: string[] }
+export interface RoadTileSource { index: RoadTileIndex; load(key: string): Promise<RoadLineFile | null> }
+
 interface Seg { ax: number; az: number; bx: number; bz: number; len: number; c: number; n: number; li: number; d0: number; minX: number; maxX: number; minZ: number; maxZ: number }
 interface Line { c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
 
@@ -94,13 +98,33 @@ export class RoadLines {
   readonly bridges: Bridge[] = [];
   private readonly reach: number;
 
-  constructor(f: RoadLineFile, private opt: RoadLineOptions) {
-    this.classes = f.classes;
-    this.names = f.names ?? [];
+  /** Bumps every time a tile has been added (labels rebuild on it). */
+  version = 0;
+  private nameIdx = new Map<string, number>();
+  private tiles: RoadTileSource | null;
+  private tileSet = new Set<string>();
+  private tileState = new Map<string, 'loading' | 'done'>();
+
+  /** `f` = one whole file (old bd_roads.json) or null; `tiles` = on-demand tiles (the game loads only what is near the player). */
+  constructor(f: RoadLineFile | null, private opt: RoadLineOptions, tiles: RoadTileSource | null = null) {
+    this.classes = f?.classes ?? tiles?.index.classes ?? [];
+    this.names = [];
     const S = opt.surface;
     this.reach = Math.max(...S.halfWidth) + S.shoulder;
+    this.tiles = tiles;
+    if (tiles) for (const k of tiles.index.tiles) this.tileSet.add(k);
+    if (f) this.addFile(f);
+  }
+
+  /** Adds the lines of one file / tile. Names are merged into the shared list. */
+  addFile(f: RoadLineFile): void {
+    const nameMap = (f.names ?? []).map((nm) => {
+      let i = this.nameIdx.get(nm);
+      if (i === undefined) { i = this.names.length; this.names.push(nm); this.nameIdx.set(nm, i); }
+      return i;
+    });
     for (const l of f.lines) {
-      if (l.c === 3 && !opt.trails) continue;
+      if (l.c === 3 && !this.opt.trails) continue;
       const li = this.lines.length;
       const line: Line = { c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
       this.lines.push(line);
@@ -109,7 +133,7 @@ export class RoadLines {
         const nx = x + l.p[i], nz = z + l.p[i + 1];
         const len = Math.hypot(nx - x, nz - z);
         if (len > 0.01) {
-          const seg: Seg = { ax: x, az: z, bx: nx, bz: nz, len, c: l.c, n: l.n ?? -1, li, d0: line.length, minX: Math.min(x, nx), maxX: Math.max(x, nx), minZ: Math.min(z, nz), maxZ: Math.max(z, nz) };
+          const seg: Seg = { ax: x, az: z, bx: nx, bz: nz, len, c: l.c, n: l.n !== undefined && l.n >= 0 ? nameMap[l.n] : -1, li, d0: line.length, minX: Math.min(x, nx), maxX: Math.max(x, nx), minZ: Math.min(z, nz), maxZ: Math.max(z, nz) };
           const si = this.segs.length;
           this.segs.push(seg);
           this.addToGrid(si, seg);
@@ -119,7 +143,31 @@ export class RoadLines {
         x = nx; z = nz;
       }
     }
+    this.version++;
   }
+
+  /**
+   * True when every road tile that touches the rectangle (+ a margin for the ribbon / bridges) is loaded; starts loading the missing ones.
+   * Chunks are built only when this is true, so a chunk never misses its roads. Without tiles (one whole file) it is always true.
+   */
+  ensure(x0: number, z0: number, x1: number, z1: number): boolean {
+    const src = this.tiles;
+    if (!src) return true;
+    const T = src.index.tile, m = 80;
+    let ready = true;
+    for (let ix = Math.floor((x0 - m) / T); ix <= Math.floor((x1 + m) / T); ix++) for (let iz = Math.floor((z0 - m) / T); iz <= Math.floor((z1 + m) / T); iz++) {
+      const k = `${ix}_${iz}`;
+      if (!this.tileSet.has(k)) continue; // no road in this tile
+      const st = this.tileState.get(k);
+      if (st === 'done') continue;
+      ready = false;
+      if (st === 'loading') continue;
+      this.tileState.set(k, 'loading');
+      src.load(k).then((file) => { if (file) this.addFile(file); }).catch(() => undefined).finally(() => { this.tileState.set(k, 'done'); });
+    }
+    return ready;
+  }
+
 
   get count(): number { return this.segs.length; }
 

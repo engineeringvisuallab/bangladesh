@@ -31,7 +31,7 @@ import { bindVisibility } from './Lifecycle';
 import { HUD } from '../ui/HUD';
 import { Subtitles } from '../ui/Subtitles';
 import { WorldManager } from '../world/WorldManager';
-import { loadBdRoadLines, loadBdFinerRegions, loadBdMap, loadBdPlaces, loadBdRegions, setBdFinerRegions, setBdMap, setBdPlaces, setBdRegions, getBdPlaces } from '../terrain';
+import { loadBdRoadTiles, loadBdRoadLines, loadBdFinerRegions, loadBdMap, loadBdPlaces, loadBdRegions, setBdFinerRegions, setBdMap, setBdPlaces, setBdRegions, getBdPlaces } from '../terrain';
 import { GotoPanel } from '../ui/GotoPanel';
 import { insidePlayable } from '../world/WorldGrid';
 import { CoordHud } from '../ui/CoordHud';
@@ -127,8 +127,10 @@ export class Engine {
     setGeoOrigin(bdMap.meta.originUtm46N);
     const regions = await loadBdRegions(); // division / district names for the coordinate readout (optional)
     setBdRegions(regions.divisions, regions.districts);
-    const roadFile = await loadBdRoadLines(); // real road centre lines (optional)
-    setBdRoadLines(roadFile && Config.roadLines.enabled ? new RoadLines(roadFile, Config.roadLines) : null);
+    // real road centre lines (optional): TILES first (loaded near the player only), else the one whole bd_roads.json
+    const roadTiles = Config.roadLines.enabled ? await loadBdRoadTiles() : null;
+    const roadFile = roadTiles ? null : await loadBdRoadLines();
+    setBdRoadLines(Config.roadLines.enabled && (roadTiles || roadFile) ? new RoadLines(roadFile, Config.roadLines, roadTiles) : null);
     // thana + union names (4 MB): NOT awaited, the game starts first and the readout adds the two lines when they arrive
     void loadBdFinerRegions().then((f) => setBdFinerRegions(f.thanas, f.unions)).catch(() => undefined);
     void loadBdPlaces().then((p) => setBdPlaces(p)).catch(() => undefined); // the 0-key place menus (division > district > thana > union)

@@ -30,6 +30,7 @@ export class RoadLabels {
   private sprites: { s: THREE.Sprite | null; x: number; z: number; cls: number; name: string }[] = [];
   private mats = new Map<string, THREE.SpriteMaterial>();
   private built = false;
+  private builtVersion = -1;
   private acc = 0;
 
   constructor(private parent: THREE.Object3D, private roads: RoadLines, private heightAt: (x: number, z: number) => number, private opt: RoadLabelOptions) {
@@ -48,6 +49,9 @@ export class RoadLabels {
 
   private build(): void {
     this.built = true;
+    this.builtVersion = this.roads.version;
+    for (const r of this.sprites) if (r.s) this.group.remove(r.s); // road tiles arrived: make the label points again (materials are kept)
+    this.sprites = [];
     for (const p of this.roads.labelPoints(this.opt.spacing, this.opt.max)) this.sprites.push({ s: null, x: p.x, z: p.z, cls: p.cls, name: p.name });
   }
 
@@ -71,6 +75,7 @@ export class RoadLabels {
     this.acc += dt;
     if (this.acc < 0.25) return;
     this.acc = 0;
+    if (this.built && this.builtVersion !== this.roads.version) this.build();
     for (const r of this.sprites) {
       const d = Math.hypot(r.x - px, r.z - pz);
       const on = d < this.opt.showDist;

@@ -12,5 +12,15 @@
  "hillStepM": 5,
  "sdfStepM": 20,
  "coastStepM": 100,
- "note": "Hill zones are approximate (no DEM). Rivers from Major_River only."
+ "note": "Heights: Copernicus GLO-90 DEM (bd_dem.bin, 125 m). Hill = DEM above the local valley floor (bd_b.png R). Rivers from Major_River only.",
+ "dem": {
+  "file": "bd_dem.bin",
+  "cell": 125.0,
+  "cols": 4040,
+  "rows": 5600,
+  "offset": 20.0,
+  "scale": 10.0,
+  "format": "zlib(2 byte planes hi,lo of int16 2D differences)",
+  "source": "Copernicus GLO-90 (DSM), filtered, see make_bd_dem.py"
+ }
 }

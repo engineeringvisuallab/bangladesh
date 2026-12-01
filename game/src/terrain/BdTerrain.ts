@@ -2,6 +2,7 @@ import { Config } from '../core/Config';
 import { Noise2D } from './Noise';
 import { seabedFactor } from './SeaBed';
 import { BdMap, getBdMap } from './BdMap';
+import type { BdDem } from './BdDem';
 import type { TerrainSample } from './Lakes';
 import { RoadNetwork } from '../roads';
 import { getBdRoadLines } from '../roads/RoadLines';
@@ -74,10 +75,18 @@ export class BdTerrain implements ElevationSource {
     return r < min ? min : r;
   }
 
+  /** Lowest DEM height (m, at least `dem.minH`) on a 3 x 3 stencil of +-700 m round (x, z): the valley floor / river surface the water level is taken from. */
+  private valleyFloor(x: number, z: number, dem: BdDem): number {
+    let lo = Infinity;
+    for (let dx = -700; dx <= 700; dx += 700) for (let dz = -700; dz <= 700; dz += 700) { const h = dem.height(x + dx, z + dz); if (h < lo) lo = h; }
+    return lo < Config.terrain.dem.minH ? Config.terrain.dem.minH : lo;
+  }
+
   sample(x: number, z: number, out: TerrainSample): void {
     const T = Config.terrain, m = this.map;
     out.fx = 0; out.fz = 0;
-    const plain = this.plainAt(z);
+    const dem = m ? m.dem : null;
+    const plain = dem ? Math.max(dem.height(x, z), T.dem.minH) : this.plainAt(z); // real elevation when loaded, else the approximate plain
     if (!m) { out.h = plain; out.water = NaN; return; }
 
     const landish = Math.max(m.land(x, z), m.foreign(x, z));
@@ -89,9 +98,15 @@ export class BdTerrain implements ElevationSource {
     if (t > 0) {
       const hill = m.hill(x, z);
       const n = this.noise.noise(x / 700, z / 700) * 0.65 + this.noise.noise(x / 160, z / 160) * 0.25 + this.noise.noise(x / 40, z / 40) * 0.1;
-      landH += hill + n * T.reliefAmp;
-      if (hill > 20) landH += this.noise.noise(x / 90, z / 90) * Math.min(8, hill * 0.05);
-      if (hill > T.hillReliefFrom) landH += this.hillRelief(x, z, hill); // ridges + valleys on the hills (no more flat plateau)
+      if (dem) { // the DEM already has the hills and ridges: only a little relief on the flat and fine bumps on the slopes (the DEM cell is 125 m)
+        landH += n * Math.min(T.reliefAmp, plain * 0.4);
+        if (hill > 20) landH += this.noise.noise(x / 60, z / 60) * Math.min(3, hill * 0.03);
+        if (landH < T.dem.minH) landH = T.dem.minH;
+      } else {
+        landH += hill + n * T.reliefAmp;
+        if (hill > 20) landH += this.noise.noise(x / 90, z / 90) * Math.min(8, hill * 0.05);
+        if (hill > T.hillReliefFrom) landH += this.hillRelief(x, z, hill); // ridges + valleys on the hills (no more flat plateau)
+      }
     }
     // sea floor: slopes gently away from the coast
     let seaDepth = T.seabedMin + Math.min(coast > 0 ? coast : 0, T.seabedFarM) * T.seabedSlope;
@@ -107,7 +122,11 @@ export class BdTerrain implements ElevationSource {
     const r = m.river(x, z) * sm(0, 0.25, landish);
     if (r > 0.02) {
       const din = coast < 0 ? -coast : 0;
-      const lvl = Math.min(plain * T.riverLevelFactor, din * T.riverLevelPerM);
+      let lvl: number;
+      if (dem) { // real elevation: the river runs at the valley floor round here (lowest DEM value within ~700 m, so it is smooth across the river), at most `riverMaxDrop` m under it
+        const rb = this.valleyFloor(x, z, dem);
+        lvl = Math.max(Math.min(rb * T.riverLevelFactor, din * T.riverLevelPerM), rb - T.dem.riverMaxDrop);
+      } else lvl = Math.min(plain * T.riverLevelFactor, din * T.riverLevelPerM);
       const bed = lvl - T.riverBank - T.riverDepth * sm(0.5, 1, r);
       const k = sm(0.12, 0.8, r);
       if (bed < h) h += (bed - h) * k;
@@ -117,7 +136,7 @@ export class BdTerrain implements ElevationSource {
     // flat road: the ground is levelled to the plain height + lift, blending down over the shoulder (never in water)
     if (Number.isNaN(water)) {
       const rw = this.roads.weightAt(x, z);
-      if (rw > 0) h += (plain + (m ? m.hill(x, z) : 0) + Config.roads.lift - h) * rw * rw * (3 - 2 * rw);
+      if (rw > 0) h += ((dem ? plain : plain + (m ? m.hill(x, z) : 0)) + Config.roads.lift - h) * rw * rw * (3 - 2 * rw);
     }
     out.h = h;
     out.water = water;

@@ -22,6 +22,11 @@ export const Config = {
     hillReliefFrom: 12, hillReliefFull: 110, hillReliefFrac: 0.26, hillReliefMax: 170, hillReliefWave: 2400,
     /** Delta plain: height at Khulna, rise per km towards the north, lowest / highest value (m). Approximate, no DEM yet. */
     plainBase: 3.2, plainSlopePerKm: 0.085, plainMin: 1.2, plainMax: 60,
+    /**
+     * REAL ELEVATION (v0.23, Copernicus GLO-90 -> public/data/bd_dem.bin): when it is loaded the ground height IS the DEM (plain + hills; the plain / hill numbers above are then only the fallback).
+     * `minH` = lowest land height (m), so tidal flats never flood by noise. Rivers: water level = valley floor (lowest DEM within ~700 m) x riverLevelFactor, but never more than `riverMaxDrop` m below that floor. The tiny relief noise on the plain is `reliefAmp`, at most 40 % of the height. `enabled: false` = old approximate terrain.
+     */
+    dem: { enabled: true, minH: 0.35, riverMaxDrop: 6 },
     /** Sea floor: depth at the coast (m), slope (m per m offshore), distance after which it stays flat (m). */
     seabedMin: 0.6, seabedSlope: 0.0035, seabedFarM: 12_000,
     /** Offshore sea floor variation (Step T2, from the old city game's sea floor noise): none up to `seabedVarStartM` from the coast, full at `seabedVarFullM`; depth changes by x0.35 .. x1.35 (shelves, banks, deeper patches). Approximate, not surveyed. */

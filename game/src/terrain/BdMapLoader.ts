@@ -1,4 +1,6 @@
 import { BdMap, type BdMeta } from './BdMap';
+import { BdDem, decodeDem } from './BdDem';
+import { Config } from '../core/Config';
 import type { RailFile } from '../rail/RailLines';
 import type { BusStopFile } from '../roads/BusStops';
 import { BdRegions, type RegionFile } from './BdRegions';
@@ -26,7 +28,20 @@ export async function loadBdMap(): Promise<BdMap> {
   const dir = `${base}data/`;
   const meta = (await (await fetch(`${dir}bd_meta.json`)).json()) as BdMeta;
   const [a, b] = await Promise.all([pixels(`${dir}bd_a.png`), pixels(`${dir}bd_b.png`)]);
-  return new BdMap(meta, a, b);
+  const map = new BdMap(meta, a, b);
+  if (meta.dem && Config.terrain.dem.enabled) {
+    try { map.dem = await loadBdDem(dir, meta); } catch (e) { console.warn('Real elevation (bd_dem.bin) not loaded, the approximate terrain is used:', e); }
+  }
+  return map;
+}
+
+/** Browser: loads the real elevation raster (8 MB, zlib; needs DecompressionStream: Chrome 80+, Firefox 113+, Safari 16.4+). */
+async function loadBdDem(dir: string, meta: BdMeta): Promise<BdDem> {
+  const info = meta.dem!;
+  const res = await fetch(`${dir}${info.file}`);
+  if (!res.ok || !res.body) throw new Error(`Cannot load ${info.file} (${res.status})`);
+  const bytes = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  return new BdDem(info, decodeDem(bytes, info.cols, info.rows), meta.x0, meta.z0);
 }
 
 /** Browser: loads bd_regions.json (divisions) and bd_districts.json. A missing file is not an error (the name just is not shown). */
@@ -53,6 +68,36 @@ export async function loadBdFinerRegions(): Promise<{ thanas: BdRegions | null; 
 export async function loadBdRoadLines(): Promise<RoadLineFile | null> {
   const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
   try { const r = await fetch(`${base}data/bd_roads.json`); return r.ok ? ((await r.json()) as RoadLineFile) : null; } catch { return null; }
+}
+
+/** Browser: loads bd_places.json (the 0-key travel box: division > district > thana > union centres, 0.2 MB). Called AFTER the game has started; a missing file is not an error. */
+export async function loadBdPlaces(): Promise<BdPlaces | null> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  try { const r = await fetch(`${base}data/bd_places.json`); return r.ok ? new BdPlaces((await r.json()) as PlaceFile) : null; } catch { return null; }
+}
+
+/** Browser: road TILES (public/data/roads/index.json + r_<ix>_<iz>.json, made by make_bd_road_tiles.py). Only the index is loaded here (small); a tile is fetched when the player comes near it. Null = no tiles (the whole bd_roads.json is used instead). */
+export async function loadBdRoadTiles(): Promise<RoadTileSource | null> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  try {
+    const r = await fetch(`${base}data/roads/index.json`);
+    if (!r.ok) return null;
+    const index = (await r.json()) as RoadTileIndex;
+    if (!index || !Array.isArray(index.tiles)) return null;
+    return {
+      index,
+      load: async (key: string) => {
+        const t = await fetch(`${base}data/roads/r_${key}.json`);
+        return t.ok ? ((await t.json()) as RoadLineFile) : null;
+      },
+    };
+  } catch { return null; }
+}
+
+/** Browser: loads bd_border.json (the international boundary lines for the border wall, 0.3 MB). A missing file is not an error (no wall). */
+export async function loadBdBorder(): Promise<BorderFile | null> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  try { const r = await fetch(`${base}data/bd_border.json`); return r.ok ? ((await r.json()) as BorderFile) : null; } catch { return null; }
 }
 
 /** Browser: loads bd_railways.json (rail lines with gauge + stations, 0.3 MB). A missing file is not an error (no railways). */

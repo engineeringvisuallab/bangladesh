@@ -4,7 +4,11 @@
  *   bd_b.png  R hill height (hillStepM per step), G signed coast distance (128 = coast, > 128 = sea side), B 255 = foreign land
  * Cell = 250 m, north-up. Game coordinates: x east, z south, (0, 0) = Khulna. All lookups are bilinear.
  */
+import type { BdDem, DemMeta } from './BdDem';
+
 export interface BdMeta {
+  /** Real elevation raster (step DEM): file name, grid and encoding. Absent = no DEM (old approximate terrain). */
+  dem?: DemMeta;
   cell: number; cols: number; rows: number;
   /** Game coordinates of the raster's top-left corner. */
   x0: number; z0: number;
@@ -16,6 +20,9 @@ export interface BdMeta {
 type Px = Uint8Array | Uint8ClampedArray;
 
 export class BdMap {
+  /** Real elevation (Copernicus GLO-90), set by the loader; null = not loaded (the old approximate plain + hills are used). */
+  dem: BdDem | null = null;
+
   /** `a`, `b` = RGBA pixels (4 bytes per pixel) of bd_a.png / bd_b.png. */
   constructor(readonly meta: BdMeta, private a: Px, private b: Px) {}
 

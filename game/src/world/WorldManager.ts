@@ -54,6 +54,8 @@ export class WorldManager {
   private sampleScratch = this.terrain.makeSample();
   private clampTmp = { x: 0, z: 0 };
   private terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private roadMat = new THREE.MeshLambertMaterial({ color: 0x2a2b2e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  private dashMat = new THREE.MeshLambertMaterial({ color: 0xe8e8e0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   private farGround: THREE.Mesh;
   private builtTotal = 0;
   private disposedTotal = 0;
@@ -323,6 +325,20 @@ export class WorldManager {
       }
     }
 
+    if (lod <= 2) { // flat roads (Step 2): ribbon at LOD 0-2, centre dashes at LOD 0-1
+      const rg = this.terrain.roads.buildChunk(ox, oz, S, (x, z) => T.heightAt(x, z));
+      if (rg) {
+        const rm = new THREE.Mesh(rg.road, this.roadMat);
+        rm.receiveShadow = true;
+        group.add(rm);
+        geos.push(rg.road);
+        if (lod <= 1) {
+          group.add(new THREE.Mesh(rg.dash, this.dashMat));
+          geos.push(rg.dash);
+        }
+      }
+    }
+
     this.root.add(group);
     this.chunks.set(key, { cx, cz, lod, group, geos });
     this.builtTotal++;
@@ -381,6 +397,8 @@ export class WorldManager {
   dispose(): void {
     for (const key of [...this.chunks.keys()]) this.unload(key);
     this.terrainMat.dispose();
+    this.roadMat.dispose();
+    this.dashMat.dispose();
     this.farGround.geometry.dispose();
     (this.farGround.material as THREE.Material).dispose();
     this.scene.remove(this.farGround);

@@ -1,4 +1,5 @@
 import { BdMap, type BdMeta } from './BdMap';
+import { BdRegions, type RegionFile } from './BdRegions';
 
 async function pixels(url: string): Promise<Uint8ClampedArray> {
   const res = await fetch(url);
@@ -21,4 +22,14 @@ export async function loadBdMap(): Promise<BdMap> {
   const meta = (await (await fetch(`${dir}bd_meta.json`)).json()) as BdMeta;
   const [a, b] = await Promise.all([pixels(`${dir}bd_a.png`), pixels(`${dir}bd_b.png`)]);
   return new BdMap(meta, a, b);
+}
+
+/** Browser: loads bd_regions.json (divisions) and, if it exists, bd_districts.json. A missing file is not an error (the name just is not shown). */
+export async function loadBdRegions(): Promise<{ divisions: BdRegions | null; districts: BdRegions | null }> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  const get = async (name: string): Promise<BdRegions | null> => {
+    try { const r = await fetch(`${base}data/${name}`); return r.ok ? new BdRegions((await r.json()) as RegionFile) : null; } catch { return null; }
+  };
+  const [divisions, districts] = await Promise.all([get('bd_regions.json'), get('bd_districts.json')]);
+  return { divisions, districts };
 }

@@ -9,6 +9,8 @@ export interface BdMeta {
   /** Game coordinates of the raster's top-left corner. */
   x0: number; z0: number;
   hillStepM: number; sdfStepM: number; coastStepM: number;
+  /** UTM 46N easting / northing of game (0, 0). */
+  originUtm46N?: [number, number];
 }
 
 type Px = Uint8Array | Uint8ClampedArray;

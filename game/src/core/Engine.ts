@@ -27,7 +27,9 @@ import { bindVisibility } from './Lifecycle';
 import { HUD } from '../ui/HUD';
 import { Subtitles } from '../ui/Subtitles';
 import { WorldManager } from '../world/WorldManager';
-import { loadBdMap, setBdMap } from '../terrain';
+import { loadBdMap, loadBdRegions, setBdMap, setBdRegions } from '../terrain';
+import { CoordHud } from '../ui/CoordHud';
+import { setGeoOrigin } from '../geo/GameGeo';
 import { Config } from './Config';
 import { EventBus, type Bus, type EngineEvents } from './EventBus';
 import { GameLoop } from './GameLoop';
@@ -73,6 +75,8 @@ export class Engine {
   private settingsMenu: SettingsMenu;
   private hudSettings = new HudSettings();
   private debug: DebugPanel;
+  private coordHud: CoordHud;
+  private coordTmp = new THREE.Vector3();
   private loop: GameLoop;
   private ctxGuard: ContextGuard;
   private unbindVisibility: () => void;
@@ -98,7 +102,11 @@ export class Engine {
   static async create(container: HTMLElement, prep: EnginePrep = Engine.prepare()): Promise<Engine> {
     const [physics] = await prep.ready;
     bootMark('physics ready');
-    setBdMap(await loadBdMap()); // Bangladesh map rasters (land, rivers, hills): the terrain is built from them
+    const bdMap = await loadBdMap(); // Bangladesh map rasters (land, rivers, hills): the terrain is built from them
+    setBdMap(bdMap);
+    setGeoOrigin(bdMap.meta.originUtm46N);
+    const regions = await loadBdRegions(); // division / district names for the coordinate readout (optional)
+    setBdRegions(regions.divisions, regions.districts);
     bootMark('map loaded');
     return new Engine(container, prep.bus, physics);
   }
@@ -189,6 +197,7 @@ export class Engine {
       groundAt: (x, z) => this.world.terrain.heightAt(x, z),
     });
     this.debug = new DebugPanel(container);
+    this.coordHud = new CoordHud(container);
     this.settingsMenu = new SettingsMenu(
       container,
       {
@@ -293,6 +302,7 @@ export class Engine {
       this.input.setTouchMode(mode, { amphibious: !!this.vehicles.driver?.spec.amphibious, tank: false });
     }
     if (this.input.wasPressed('F3')) this.debug.toggle();
+    if (this.input.wasPressed('F2')) this.coordHud.toggle();
     if (this.input.wasPressed('KeyM')) this.setMuted(!this.voice.isMuted);
     if (this.input.wasPressed('Tab')) this.settingsMenu.toggle();
     if (this.input.wasPressed('Backslash')) {
@@ -333,6 +343,13 @@ export class Engine {
     this.environment.update(this.camera, dt);
     NightLamps.on = this.environment.lampOn;
 
+    this.coordHud.update(dt, () => { // the player's feet / the driven car (the free camera while flying)
+      const p = this.coordTmp;
+      if (this.cameraController.isFreeFly) p.copy(this.world.playerWorld);
+      else if (this.vehicles.driver) this.vehicles.driver.physWorld(p);
+      else this.world.origin.toWorld(this.player.model.root.position, p);
+      return p;
+    });
     this.debug.update(dt, () => {
       const info = this.renderer.info;
       const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;

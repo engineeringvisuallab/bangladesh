@@ -11,11 +11,17 @@ import { chunkName, insidePlayable } from '../src/world/WorldGrid';
 import { BdMap, setBdMap, type BdMeta } from '../src/terrain/BdMap';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
+import { BdRegions, setBdRegions, type RegionFile } from '../src/terrain/BdRegions';
+import { gameToLatLon, setGeoOrigin } from '../src/geo/GameGeo';
+import { CoordHud } from '../src/ui/CoordHud';
 
 // Bangladesh map rasters (public/data) - the same files the browser loads
 const dataDir = new URL('../public/data/', import.meta.url);
 const meta = JSON.parse(readFileSync(new URL('bd_meta.json', dataDir), 'utf8')) as BdMeta;
 setBdMap(new BdMap(meta, PNG.sync.read(readFileSync(new URL('bd_a.png', dataDir))).data, PNG.sync.read(readFileSync(new URL('bd_b.png', dataDir))).data));
+
+setGeoOrigin(meta.originUtm46N);
+setBdRegions(new BdRegions(JSON.parse(readFileSync(new URL('bd_regions.json', dataDir), 'utf8')) as RegionFile), null);
 
 const bus = new EventBus<EngineEvents>();
 const physics = await PhysicsWorld.create(bus);
@@ -43,6 +49,8 @@ for (let i = 0; i < 600; i++) step(1 / 60);
 const s0 = world.stats;
 console.log('start', s0);
 check(world.readyChunks === 9, `9 chunks around the start are built (${world.readyChunks})`);
+const roadChunk = world.root.getObjectByName(chunkName(0, 0));
+check(!!roadChunk && roadChunk.children.length >= 2, `road mesh is in the chunk at the start (${roadChunk ? roadChunk.children.length : 0} children)`);
 const maxActive = (2 * Math.ceil(1000 / Config.world.chunkSize * 1.12) + 2) ** 2;
 check(s0.active > 9 && s0.active <= maxActive, `active chunks bounded (${s0.active} <= ${maxActive})`);
 
@@ -94,6 +102,50 @@ check(riverHit > 20, `river water found near Khulna (${riverHit} sample points)`
 let seaHit = false;
 for (let z = 60000; z <= 200000 && !seaHit; z += 500) { T.sample(0, z, s); if (s.h < -1 && s.water === 0) seaHit = true; }
 check(seaHit, 'sea (level 0, floor below -1 m) found south of Khulna');
+// flat road: level along its length, asphalt in the middle, no water on it, ground beside it is not road
+let roadMin = 1e9, roadMax = -1e9, roadWet = 0;
+for (let z = -2000; z <= 2000; z += 10) { T.sample(24, z, s); roadMin = Math.min(roadMin, s.h - T.plainAt(z)); roadMax = Math.max(roadMax, s.h - T.plainAt(z)); if (!Number.isNaN(s.water)) roadWet++; }
+check(roadWet === 0 && roadMax - roadMin < 0.01, `road is flat (${roadMin.toFixed(3)}..${roadMax.toFixed(3)} m above the plain) and dry`);
+check(T.surfaceAt(24, 300) === 1 && T.surfaceAt(24 + 9, 300) === 2 && T.surfaceAt(24 + 40, 300) === 0, 'surface: asphalt on the road, gravel on the shoulder, ground beyond');
+// Step 2b: every road of the list is flat (same height above the plain) and dry along the centre and both gravel edges
+{
+  let worstFlat = 0, wet = 0, pts = 0;
+  for (const d of Config.roads.list) {
+    for (let k = 0; k + 1 < d.pts.length; k++) {
+      const [ax, az] = d.pts[k], [bx, bz] = d.pts[k + 1];
+      const L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let u = 0; u <= L; u += 10) for (const off of [0, d.halfWidth + d.shoulder, -(d.halfWidth + d.shoulder)]) {
+        const x = ax + (bx - ax) * u / L + nx * off, z = az + (bz - az) * u / L + nz * off;
+        T.sample(x, z, s); pts++;
+        if (!Number.isNaN(s.water)) wet++;
+        if (off === 0) worstFlat = Math.max(worstFlat, Math.abs(s.h - T.plainAt(z) - Config.roads.lift));
+      }
+    }
+  }
+  check(wet === 0 && worstFlat < 0.01, `all ${Config.roads.list.length} roads are flat (max error ${worstFlat.toFixed(3)} m) and dry (${pts} sample points)`);
+  // crossing (24, 0): asphalt in all four arms, and no centre dash inside the crossing
+  check([[24, 0], [24 + 100, 0], [24 - 100, 0], [24, 100], [24, -100]].every(([x, z]) => T.surfaceAt(x, z) === 1), 'crossing x=24 / z=0: asphalt in all four arms');
+  const cg = T.roads.buildChunk(-500, -500, 1000, (x, z) => T.heightAt(x, z))!;
+  const dp = cg.dash.getAttribute('position');
+  let dashInX = 0;
+  for (let i = 0; i < dp.count; i++) { const dx = dp.getX(i) - 500 - 24, dz = dp.getZ(i) - 500 - 0; if (Math.abs(dx) < 7 && Math.abs(dz) < 7) dashInX++; }
+  check(dashInX === 0, `no centre dash inside the crossing (${dashInX} dash vertices)`);
+  // every triangle of the ribbon faces up (counter-clockwise from above), otherwise the road is invisible
+  const rp = cg.road.getAttribute('position'), ri = cg.road.index!;
+  let down = 0;
+  for (let i = 0; i < ri.count; i += 3) {
+    const a = ri.getX(i), b = ri.getX(i + 1), c = ri.getX(i + 2);
+    const ny = (rp.getZ(b) - rp.getZ(a)) * (rp.getX(c) - rp.getX(a)) - (rp.getX(b) - rp.getX(a)) * (rp.getZ(c) - rp.getZ(a));
+    if (ny < 0) down++;
+  }
+  check(down === 0 && ri.count > 0, `road ribbon faces up (${down} triangles face down of ${ri.count / 3})`);
+  // bend (-800, 1900): the corner patch exists (a vertex at the bend centre, in the chunk that holds it)
+  const bg = T.roads.buildChunk(-1000, 1500, 500, (x, z) => T.heightAt(x, z))!;
+  const bp = bg.road.getAttribute('position');
+  let patch = false;
+  for (let i = 0; i < bp.count; i++) if (Math.abs(bp.getX(i) - (-800 + 1000)) < 1e-3 && Math.abs(bp.getZ(i) - (1900 - 1500)) < 1e-3) patch = true;
+  check(patch, 'bend (-800, 1900) has a corner patch');
+}
 // hills: Bandarban side is high, the delta stays low, Dhaka region is a plain
 T.sample(272334, 96492, s); const bandarban = s.h;
 check(bandarban > 100, `hills near Bandarban (${bandarban.toFixed(0)} m)`);
@@ -108,7 +160,7 @@ check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(
   // teleport the camera onto the flat plain near the start (the river banks are steep: a ball would roll down them)
   cam.position.set(100 - o.x, 12, 300 - o.z); // Khulna plain
   for (let i = 0; i < 400; i++) step(1 / 60);
-  for (const [wx, wz] of [[137, 311], [17, 360]]) {
+  for (const [wx, wz] of [[137, 311], [-60, 360]]) {
     const gy = T.heightAt(wx, wz);
     const body = physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(wx - o.x, gy + 3, wz - o.z));
     physics.world.createCollider(R.ColliderDesc.ball(0.3), body);
@@ -116,6 +168,19 @@ check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(
     const y = body.translation().y;
     check(Math.abs(y - 0.3 - gy) < 0.35, `ball rests on the terrain at (${wx.toFixed(0)}, ${wz.toFixed(0)}): y ${y.toFixed(2)} vs ground ${gy.toFixed(2)}`);
   }
+}
+
+// Step 2c-HUD: latitude / longitude from game metres (reference values made with pyproj), and the division name
+{
+  const near = (a: number, b: number, tol: number): boolean => Math.abs(a - b) < tol;
+  const o = gameToLatLon(0, 0), dh = gameToLatLon(91289.631, -106093.24), sy = gameToLatLon(240651.294, -224249.773), cx = gameToLatLon(249516.178, 159765.412);
+  check(near(o.lat, 22.836097, 2e-6) && near(o.lon, 89.542457, 2e-6), `origin = ${o.lat.toFixed(5)} N ${o.lon.toFixed(5)} E`);
+  check(near(dh.lat, 23.8103, 2e-6) && near(dh.lon, 90.4125, 2e-6), `Dhaka = ${dh.lat.toFixed(5)} N ${dh.lon.toFixed(5)} E`);
+  check(near(sy.lat, 24.8949, 2e-6) && near(sy.lon, 91.8687, 2e-6) && near(cx.lat, 21.4272, 2e-6) && near(cx.lon, 91.983, 2e-6), 'Sylhet and Cox\'s Bazar lat / lon match');
+  const names: [string, number, number][] = [['Khulna', 0, 0], ['Dhaka', 91289.6, -106093.2], ['Sylhet', 240651.3, -224249.8], ['Chittagong', 249516.2, 159765.4], ['Rajshahi', -91619.1, -172740.4]];
+  for (const [n, x, z] of names) check(CoordHud.placeName(x, z) === `${n} Division`, `place name at ${n}: "${CoordHud.placeName(x, z)}"`);
+  check(CoordHud.placeName(0, 140000) === 'Bay of Bengal', `place name in the sea: "${CoordHud.placeName(0, 140000)}"`);
+  check(CoordHud.placeName(-60000, -400000) === 'Outside Bangladesh', `place name in India: "${CoordHud.placeName(-60000, -400000)}"`);
 }
 
 world.dispose();

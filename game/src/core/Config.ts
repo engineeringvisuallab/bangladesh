@@ -25,6 +25,14 @@ export const Config = {
     /** Rivers: water surface = min(plain * riverLevelFactor, distance from coast * riverLevelPerM); bank depth under the surface (m), extra depth in the middle (m), flow towards the south (m/s). */
     riverLevelFactor: 0.55, riverLevelPerM: 0.0003, riverBank: 1.0, riverDepth: 5.0, riverFlow: 0.7,
   },
+  /** FLAT ROADS (Step 2): the list is hand-written test data; the road surface sits `lift` m above the plain. Roads must stay out of water. */
+  roads: {
+    lift: 0.35,
+    list: [
+      // Khulna main road: straight, flat, north - south, 4 km, 14 m wide (2 lanes) + 4 m gravel shoulder each side
+      { id: 'khulna-main', pts: [[24, -2000], [24, 2000]], halfWidth: 7, shoulder: 4 },
+    ] as { id: string; pts: [number, number][]; halfWidth: number; shoulder: number }[],
+  },
   /** Draw / unload distances (m) of the streaming system (master prompt section 4). The last one is the load radius; beyond it detail is unloaded. */
   people: {
     run: 5.2,

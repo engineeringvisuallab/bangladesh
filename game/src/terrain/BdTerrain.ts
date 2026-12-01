@@ -2,6 +2,7 @@ import { Config } from '../core/Config';
 import { Noise2D } from './Noise';
 import { BdMap, getBdMap } from './BdMap';
 import type { TerrainSample } from './Lakes';
+import { RoadNetwork } from '../roads';
 
 /**
  * BANGLADESH terrain function (Step 1: real shape, rivers and sea from the BD_Map shapefiles, APPROXIMATE hills).
@@ -26,6 +27,8 @@ export class BdTerrain implements ElevationSource {
   private noise = new Noise2D(Config.world.seed);
   private scratch: TerrainSample = { h: 0, water: NaN, fx: 0, fz: 0 };
   readonly map: BdMap | null;
+  /** Flat roads (Step 2). */
+  readonly roads = new RoadNetwork();
 
   constructor(map: BdMap | null = getBdMap()) {
     this.map = map;
@@ -86,13 +89,24 @@ export class BdTerrain implements ElevationSource {
       if (r > 0.1 && h < lvl) { water = lvl; out.fz = T.riverFlow; }
     }
     if (Number.isNaN(water) && h < T.seaLevel) water = T.seaLevel;
+    // flat road: the ground is levelled to the plain height + lift, blending down over the shoulder (never in water)
+    if (Number.isNaN(water)) {
+      const rw = this.roads.weightAt(x, z);
+      if (rw > 0) h += (plain + Config.roads.lift - h) * rw * rw * (3 - 2 * rw);
+    }
     out.h = h;
     out.water = water;
   }
 
-  /** Surface kind under (x, z): 0 natural ground, 1 asphalt, 2 gravel. Roads come in Step 2. */
-  surfaceAt(_x: number, _z: number): number {
-    return 0;
+  /** 0..1 how much the point belongs to a road (1 = road surface, falls off over the shoulder). */
+  roadWeight(x: number, z: number): number {
+    return this.roads.weightAt(x, z);
+  }
+
+  /** Surface kind under (x, z): 0 natural ground, 1 asphalt, 2 gravel. */
+  surfaceAt(x: number, z: number): number {
+    const w = this.roads.weightAt(x, z);
+    return w >= 0.99 ? 1 : w > 0.05 ? 2 : 0;
   }
 
   heightAt(x: number, z: number): number {

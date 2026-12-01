@@ -1,6 +1,6 @@
 # BANGLADESH - project steps and handoff (READ THIS FIRST)
 
-Version v0.3 (Step 1 terrain done; full package: runnable game + complete EVCity source + data folders).
+Version v0.5 (Step 1 terrain + Step 2a/2b flat roads + coordinate/division HUD done; full package: runnable game + complete EVCity source + data folders).
 
 If you are an AI continuing this project from only this zip: read this file, then `README.md`, then `docs/MASTER_PROMPT_SUMMARY.md`, then do the first step below that is not marked DONE. Update this file at the end of every step (mark DONE, note what changed, list new limitations). Keep every resource inside this zip.
 
@@ -25,9 +25,9 @@ Game e apatoto sob jaiga faka, only ghaspala ar kisu pahari alaka (Bangladesh er
 - Optional local launcher (no npm): a built `dist` + a tiny Node server (`Bangladesh_Play_v0_3.zip`, `START_GAME.bat`). Opening index.html by double-click does not work (map files are fetched).
 
 ## 4. Map data and coordinates (Step 1 result)
-- Inputs (user supplied, keep outside the repo or in `data/shapefile/`): `BD_Map` (Division_Boundary, International_Boundary, Major_River; UTM 46N) and `KWASA_LANDBASE` (`ROW`, 33 right-of-way polygons, Khulna, UTM 45N, ~10 km x 15 km). No elevation data yet.
+- Inputs (user supplied; since v0.4 the raw shapefiles are IN this repo: `data/shapefile/BD_Map/` and `data/shapefile/KWASA_LANDBASE/`, so the user never has to upload them again; `.lock` file removed): `BD_Map` (Division_Boundary, International_Boundary, Major_River; UTM 46N) and `KWASA_LANDBASE` (`ROW`, 33 right-of-way polygons, Khulna, UTM 45N, ~10 km x 15 km). No elevation data yet.
 - Game coordinates: x east, z south (m). **Origin (0, 0) = centre of the Khulna ROW layer** = UTM 46N 145087.8 E / 2529535.4 N (about 22.836 N, 89.542 E). The game starts there.
-- Rasters (250 m cell, north-up) are made by `python3 tools/preprocess/make_bd_terrain.py <BD_Map> <KWASA> game/public/data` (needs pyshp, pyproj, shapely, scipy, numpy, pillow). It writes `bd_a.png` (R land, G river, B playable distance), `bd_b.png` (R hill height /5 m, G coast distance /100 m, B foreign land), `bd_meta.json`, `khulna_row.json` (move it to `data/khulna_row_game_m.json`, it is 2.8 MB: not for `public/`), `bd_preview.png` (move to `data/`).
+- Rasters (250 m cell, north-up) are made by `python3 tools/preprocess/make_bd_terrain.py data/shapefile/BD_Map data/shapefile/KWASA_LANDBASE game/public/data` (needs pyshp, pyproj, shapely, scipy, numpy, pillow). It writes `bd_a.png` (R land, G river, B playable distance), `bd_b.png` (R hill height /5 m, G coast distance /100 m, B foreign land), `bd_meta.json`, `khulna_row.json` (move it to `data/khulna_row_game_m.json`, it is 2.8 MB: not for `public/`), `bd_preview.png` (move to `data/`).
 - Runtime: `game/src/terrain/BdMap.ts` (bilinear lookups), `BdMapLoader.ts` (browser fetch), `BdTerrain.ts` (plain + hills + rivers + sea; constants in `Config.terrain`), `world/WorldGrid.ts` (`insidePlayable`, `playableOvershoot` use the map: wall at the border, 12 km of sea allowed), `Engine.create` loads the map before the world.
 - Terrain rules now: plain height 3.2 m at Khulna rising 0.085 m/km north (min 1.2, max 60); sea level 0, seabed slopes 0.0035; rivers carved (bank 1 m + 5 m) with water level min(0.55 x plain, 0.0003 x distance from coast); foreign land = plain ground, outside the wall; hills = approximate zones (Chattogram / Cox's Bazar / CHT up to ~850 m, Sylhet border 160 m, Sylhet tilas 45 m, Chittagong city hills 70 m), generated with noise, NOT surveyed.
 
@@ -36,8 +36,9 @@ Game e apatoto sob jaiga faka, only ghaspala ar kisu pahari alaka (Bangladesh er
 |---|---|---|
 | 0 | Look at the 3 zips, report | DONE |
 | 1 | Terrain: empty land, grass, approximate hills, Major_River, sea, border wall, test road/river/lakes removed | DONE (user confirmed it runs in the browser) |
-| 2 | Flat road + cars | TODO |
-| 3 | Move all EVCity components into Bangladesh, rename, no EVCity left | TODO |
+| 2 | Flat road + cars | 2a DONE (one straight flat road), 2b DONE (small grid + corner patches, waiting for user's browser OK), 2c TODO (cars check) |
+| 2c-HUD | Coordinate readout (X Y Z + lat/lon + division) | DONE (waiting for user's browser OK; district needs a district shapefile) |
+| 3 | Move all EVCity components into Bangladesh, rename, no EVCity left | TODO. User asked (2026-12-01) to bring ALL EVCity terrain first: plan T1-T5 in section 7b |
 | 4 | Khulna facilities (AI design, from the ROW layer) | TODO |
 | 5 | Full run, fix errors, final full zip | TODO |
 
@@ -55,6 +56,15 @@ Game e apatoto sob jaiga faka, only ghaspala ar kisu pahari alaka (Bangladesh er
 - **EVCity names still inside `game/` (rename in the first step that touches them):** `core/BootTimer.ts` (log text, localStorage key `evcityBoot`), `core/Engine.ts` comment, `vehicles/EVCityLogo.ts` (file name -> `BrandLogo.ts`, update the import in `VehicleModel.ts`), `vehicles/Cockpit.ts` (text 'EVCity'), `VehicleSpec.ts` and `VehicleModel.ts` (comments + labels: "EVCity Volt GT / Volt R / EVHypar / SUPRIM", logo marks, 'EVCity Suprim' label), `VehicleManager.ts` comment. Pick one Bangladesh brand word and use it everywhere; ask the user once if unsure.
 - Done check for Step 3: `grep -ril evcity game/ ` is empty (also manifest, index.html, docs, localStorage keys, file names), and the final zip has no `evcity-full/` and no `reference/evcity/` folders. Keep those two folders in the working repo only while porting.
 
+## 7b. Step 3 first part: EVCity terrain -> Bangladesh (user request 2026-12-01: "EVCity er jotogula terrain ase sob gula Bangladesh game e ano")
+Source `evcity-full/src/terrain/` (18 files), `vegetation/` (20), `water/` (14). One micro-step each, zip after each, STOP for his OK:
+- T1 ground look: `GroundTextures.ts`, `TerrainMaterial.ts`, `TerrainMeshData.ts`, `TerrainChunkBuilder.ts` (EVCity ground shader / textures on the Bangladesh terrain; keep `BdTerrain` heights, roads weight, rivers).
+- T2 sea + far horizon: `water/HorizonSea.ts`, `terrain/SeaAll.ts` (only the generic sea, NOT the EVCity-specific islands `Island.ts`, `SeaIslands.ts`, `SeaAllIslands.ts`), `BigWater.ts`.
+- T3 vegetation: grass (`GrassManager`, `GrassPlacement`, `GrassAssets`, `GrassTextures`, `WindGust`), trees (`Tree*`, `PalmAssets`, `LakeTree`), rocks (`Rock*`). Placement must come from the Bangladesh map (land / river / hill), not EVCity coordinates; density from Quality presets.
+- T4 water look: `WaterMaterial`, `WaterWaves`, `WaterChunkBuilder`, underwater (`Underwater`, `GodRays`, `WaterParticles`, `SplashRings`), marine life / seabed (`MarineLife`, `ReefFish`, `SeabedDecor`, `BigMarine`), `RiverNetwork` ideas for small rivers (needs river data).
+- T5 EVCity-only terrain (`ResidentialAreas`, `ResidentialFlat`, `Island*`, `Homesteads`, `PlotTrees`): not ported as is (fixed EVCity coordinates); only re-used when Step 4 needs them.
+Each step: rename EVCity words, English texts in `i18n/en.ts`, typecheck + test:stream + build.
+
 ## 8. Step 4 - Khulna facilities
 - Layout seed: `data/khulna_row_game_m.json` (33 ROW polygons in game metres around (0, 0): lot / right-of-way outlines). Use them for roads, plots and the water-supply / sewerage style facilities (KWASA = Khulna Water Supply and Sewerage Authority).
 - Claude designs the facilities itself (roads, buildings, port / facility pieces from the Step 3 catalogue), marks them as generated, keeps all positions in one Config list. Show the user a plan image / list first, then build in micro-steps, zip each.
@@ -67,6 +77,9 @@ Game e apatoto sob jaiga faka, only ghaspala ar kisu pahari alaka (Bangladesh er
 
 ## 11. Done log
 - v0.3 Step 0: three zips inspected (report in `Bangladesh_Step0_v0_3.zip`).
+- v0.5 Step 2c-HUD (`Bangladesh_Step2c_v0_5.zip`, on top of the 2b zip): top-right readout `ui/CoordHud.ts` (F2 shows / hides, default on): `X 123.4  Y 3.2  Z -45.6` (game metres, x east, z south, y = height above sea level of the player's feet / the driven car / the free camera), latitude / longitude (`geo/GameGeo.ts`, inverse UTM 46N, origin from `bd_meta.json originUtm46N`, error < 1 m), and the place name: `<Division> Division` (or `<District> District, <Division> Division`), `Bay of Bengal` over the sea, `Outside Bangladesh` on foreign land. Names come from `public/data/bd_regions.json` (8 divisions, simplified polygons, ~267 KB, made by `tools/preprocess/make_bd_regions.py data/shapefile/BD_Map game/public/data/bd_meta.json game/public/data/bd_regions.json`); `terrain/BdRegions.ts` does the point-in-polygon, `BdMapLoader.loadBdRegions()` loads it (a missing file is not an error). **DISTRICTS: the supplied shapefiles have divisions only (8). To show the district, the user gives a district shapefile (64 districts, UTM 46N or any CRS with .prj); run the same script with `<folder> <meta> game/public/data/bd_districts.json <layer> <name field> district` (the script takes layer / field / level as arguments 4-6; reproject first if it is not UTM 46N) and the HUD picks `bd_districts.json` up with no code change.** Borders are simplified to ~60 m: good for a label, not for gameplay. Tests added (lat/lon vs pyproj for origin, Dhaka, Sylhet, Cox's Bazar; division names at 5 cities; sea; India). Not seen in a browser.
+- v0.4 Step 2b (`Bangladesh_Step2b_v0_4.zip`): `Config.roads.list` now has 7 roads (khulna-main x=24; khulna-west x=-800; khulna-east x=800; 3 cross roads z=-1000 / 0 / 1000 from x=-1600 to 800; khulna-bend = 3 bends near z 1500..2300). All dry, all at x <= 800 (river from x ~ 1300). `RoadNetwork.ts`: (1) **BUG FIX from 2a: the ribbon, dash and (new) corner patch triangles were wound clockwise seen from above = faced DOWN, so the road was culled / invisible from above; now counter-clockwise (faces up), verified by test**; (2) round patch (16-gon, road half width) on every bend, so no gap on the outside of a corner; (3) centre dashes are left out where another road crosses (`onOtherRoad`). `scripts/stream-test.ts`: new checks (all roads flat + dry incl. gravel edges, 4 asphalt arms at the crossing, no dash in the crossing, ribbon faces up, bend patch exists); the old surface test point moved to z=300 (z=0 is a crossing now). Typecheck, build, test:stream pass. NOT seen in a browser: user to check the grid (roads visible? crossings clean? bends smooth?). Known: crossings are plain overlaps (no junction art, no stop lines), road ends are square, no kerbs.
+- v0.3 Step 2a: `game/src/roads/RoadNetwork.ts` (road polylines -> ground levelling weight + ribbon / dash mesh per chunk), `Config.roads.list` (one road `khulna-main`: x = 24, z -2000..2000, 14 m + 4 m shoulders, surface = plain + 0.35 m), `BdTerrain.roads / roadWeight / surfaceAt`, WorldManager draws the ribbon (LOD 0-2) and dashes (LOD 0-1). Test: road flat + dry, surfaces, mesh in chunk (`Bangladesh_Step2a_v0_3.zip`). River is ~1.3 km east of the start (x ~ +1300), so keep new roads out of x > 1000 near Khulna. Known: corners are not joined (gaps at polyline bends) - fix in 2b if bends are needed.
 - v0.3 Step 1: terrain from the shapefiles (`Bangladesh_Step1_v0_3.zip`), GitHub Actions deploy (`Bangladesh_Action_v0_3.zip`), run-ready packages, this handoff.
 
 # ===== end of USER PLAN HANDOFF =====

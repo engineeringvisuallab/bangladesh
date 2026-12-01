@@ -29,6 +29,7 @@ import { Subtitles } from '../ui/Subtitles';
 import { WorldManager } from '../world/WorldManager';
 import { loadBdMap, loadBdRegions, setBdMap, setBdRegions } from '../terrain';
 import { CoordHud } from '../ui/CoordHud';
+import { MiniMap } from '../ui/MiniMap';
 import { setGeoOrigin } from '../geo/GameGeo';
 import { Config } from './Config';
 import { EventBus, type Bus, type EngineEvents } from './EventBus';
@@ -76,6 +77,9 @@ export class Engine {
   private hudSettings = new HudSettings();
   private debug: DebugPanel;
   private coordHud: CoordHud;
+  private miniMap: MiniMap;
+  private lookDir = new THREE.Vector3();
+  private mapTmp = new THREE.Vector3();
   private coordTmp = new THREE.Vector3();
   private loop: GameLoop;
   private ctxGuard: ContextGuard;
@@ -198,6 +202,7 @@ export class Engine {
     });
     this.debug = new DebugPanel(container);
     this.coordHud = new CoordHud(container);
+    this.miniMap = new MiniMap(container);
     this.settingsMenu = new SettingsMenu(
       container,
       {
@@ -303,6 +308,7 @@ export class Engine {
     }
     if (this.input.wasPressed('F3')) this.debug.toggle();
     if (this.input.wasPressed('F2')) this.coordHud.toggle();
+    if (this.input.wasPressed('F4')) this.miniMap.toggle();
     if (this.input.wasPressed('KeyM')) this.setMuted(!this.voice.isMuted);
     if (this.input.wasPressed('Tab')) this.settingsMenu.toggle();
     if (this.input.wasPressed('Backslash')) {
@@ -350,6 +356,14 @@ export class Engine {
       else this.world.origin.toWorld(this.player.model.root.position, p);
       return p;
     });
+    { // minimap: centred on the same point as the coordinate readout, arrow = camera direction
+      const p = this.mapTmp; // own vector: the coordinate readout is only filled when it is visible
+      if (this.cameraController.isFreeFly) p.copy(this.world.playerWorld);
+      else if (this.vehicles.driver) this.vehicles.driver.physWorld(p);
+      else this.world.origin.toWorld(this.player.model.root.position, p);
+      this.camera.getWorldDirection(this.lookDir);
+      this.miniMap.update(dt, p.x, p.z, MiniMap.heading(this.lookDir.x, this.lookDir.z));
+    }
     this.debug.update(dt, () => {
       const info = this.renderer.info;
       const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;

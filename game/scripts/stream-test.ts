@@ -15,6 +15,7 @@ import { PNG } from 'pngjs';
 import { BdRegions, setBdRegions, type RegionFile } from '../src/terrain/BdRegions';
 import { gameToLatLon, setGeoOrigin } from '../src/geo/GameGeo';
 import { CoordHud } from '../src/ui/CoordHud';
+import { MiniMap } from '../src/ui/MiniMap';
 
 // Bangladesh map rasters (public/data) - the same files the browser loads
 const dataDir = new URL('../public/data/', import.meta.url);
@@ -262,6 +263,14 @@ check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(
   const s2 = world.terrain.makeSample();
   world.terrain.sample(-3000, zc + 9000, sp); world.terrain.sample(-3000, zc + 9000, s2);
   check(sp.h === s2.h, 'sea floor is deterministic');
+}
+
+// Minimap: north up, heading from a look direction
+{
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+  check(near(MiniMap.heading(0, -1), 0) && near(MiniMap.heading(1, 0), Math.PI / 2) && near(Math.abs(MiniMap.heading(0, 1)), Math.PI) && near(MiniMap.heading(-1, 0), -Math.PI / 2), 'minimap heading: -z = north (0), +x = east, +z = south, -x = west');
+  const c = MiniMap.toPx(100, 100, 100, 100), n = MiniMap.toPx(100, -500, 100, 100), e = MiniMap.toPx(700, 100, 100, 100);
+  check(near(c.px, MiniMap.SIZE / 2) && n.py < c.py && e.px > c.px, 'minimap: north (-z) is up, east (+x) is right');
 }
 
 world.dispose();

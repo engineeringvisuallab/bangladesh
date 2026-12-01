@@ -1,11 +1,12 @@
 import { UI_FONT } from './theme';
 import { txt } from '../i18n';
 import { formatLatLon, gameToLatLon, type LatLon } from '../geo/GameGeo';
-import { getBdDistricts, getBdDivisions, getBdMap } from '../terrain';
+import { getBdDistricts, getBdDivisions, getBdMap, getBdThanas, getBdUnions } from '../terrain';
 
 /**
- * Where-am-I readout (top right): game X / Y / Z (metres, x east, z south, y height above sea level), latitude / longitude and the
- * division (and the district, once a district file exists). F2 shows / hides it. Updates 10 times a second.
+ * Where-am-I readout (top right): game X / Y / Z (metres, x east, z south, y height above sea level), latitude / longitude, then
+ * union, thana, district + division (each line only when its file is loaded and the point is on Bangladesh land). F2 shows / hides it.
+ * Updates 10 times a second.
  */
 export class CoordHud {
   private el = document.createElement('div');
@@ -36,6 +37,20 @@ export class CoordHud {
     return dist ? `${dist} ${txt.coords.district}, ${div} ${txt.coords.division}` : `${div} ${txt.coords.division}`;
   }
 
+  private static readonly NOT_A_UNION = /ward|paurashava|pourashava|cantonment|city corporation/i;
+
+  /** Union and thana lines ("Abaipur Union", "Shailkupa Thana"); empty at sea, outside Bangladesh, or while the big files are still loading. */
+  static adminLines(x: number, z: number): string[] {
+    const map = getBdMap();
+    if (map && (map.foreign(x, z) > 0.5 || (map.land(x, z) < 0.5 && map.coast(x, z) > 0))) return []; // same sea / foreign test as placeName
+    const union = getBdUnions()?.at(x, z) ?? null;
+    const thana = getBdThanas()?.at(x, z) ?? null;
+    const out: string[] = [];
+    if (union) out.push(CoordHud.NOT_A_UNION.test(union) ? union : `${union} ${txt.coords.union}`); // city wards / paurashavas are named in the same file: no "Union" after them
+    if (thana) out.push(`${thana} ${txt.coords.thana}`);
+    return out;
+  }
+
   update(dt: number, pos: () => { x: number; y: number; z: number }): void {
     if (!this.visible) return;
     this.acc += dt;
@@ -46,6 +61,7 @@ export class CoordHud {
     this.el.textContent = [
       `${txt.coords.x} ${p.x.toFixed(1)}   ${txt.coords.y} ${p.y.toFixed(1)}   ${txt.coords.z} ${p.z.toFixed(1)}`,
       formatLatLon(this.ll),
+      ...CoordHud.adminLines(p.x, p.z),
       CoordHud.placeName(p.x, p.z),
     ].join('\n');
   }

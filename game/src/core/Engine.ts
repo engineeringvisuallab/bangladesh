@@ -27,7 +27,7 @@ import { bindVisibility } from './Lifecycle';
 import { HUD } from '../ui/HUD';
 import { Subtitles } from '../ui/Subtitles';
 import { WorldManager } from '../world/WorldManager';
-import { loadBdMap, loadBdRegions, setBdMap, setBdRegions } from '../terrain';
+import { loadBdFinerRegions, loadBdMap, loadBdRegions, setBdFinerRegions, setBdMap, setBdRegions } from '../terrain';
 import { CoordHud } from '../ui/CoordHud';
 import { MiniMap } from '../ui/MiniMap';
 import { setGeoOrigin } from '../geo/GameGeo';
@@ -111,6 +111,8 @@ export class Engine {
     setGeoOrigin(bdMap.meta.originUtm46N);
     const regions = await loadBdRegions(); // division / district names for the coordinate readout (optional)
     setBdRegions(regions.divisions, regions.districts);
+    // thana + union names (4 MB): NOT awaited, the game starts first and the readout adds the two lines when they arrive
+    void loadBdFinerRegions().then((f) => setBdFinerRegions(f.thanas, f.unions)).catch(() => undefined);
     bootMark('map loaded');
     return new Engine(container, prep.bus, physics);
   }

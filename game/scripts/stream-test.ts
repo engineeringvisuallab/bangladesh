@@ -12,7 +12,7 @@ import { BdMap, setBdMap, getBdMap, type BdMeta } from '../src/terrain/BdMap';
 import { holeFragment } from '../src/water/HorizonSea';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { BdRegions, setBdRegions, type RegionFile } from '../src/terrain/BdRegions';
+import { BdRegions, getBdDistricts, setBdFinerRegions, setBdRegions, type RegionFile } from '../src/terrain/BdRegions';
 import { gameToLatLon, setGeoOrigin } from '../src/geo/GameGeo';
 import { CoordHud } from '../src/ui/CoordHud';
 import { MiniMap } from '../src/ui/MiniMap';
@@ -25,7 +25,9 @@ const meta = JSON.parse(readFileSync(new URL('bd_meta.json', dataDir), 'utf8')) 
 setBdMap(new BdMap(meta, PNG.sync.read(readFileSync(new URL('bd_a.png', dataDir))).data, PNG.sync.read(readFileSync(new URL('bd_b.png', dataDir))).data));
 
 setGeoOrigin(meta.originUtm46N);
-setBdRegions(new BdRegions(JSON.parse(readFileSync(new URL('bd_regions.json', dataDir), 'utf8')) as RegionFile), null);
+const region = (file: string): BdRegions => new BdRegions(JSON.parse(readFileSync(new URL(file, dataDir), 'utf8')) as RegionFile);
+setBdRegions(region('bd_regions.json'), region('bd_districts.json'));
+setBdFinerRegions(region('bd_thanas.json'), region('bd_unions.json'));
 
 const bus = new EventBus<EngineEvents>();
 const physics = await PhysicsWorld.create(bus);
@@ -194,9 +196,32 @@ check(insidePlayable(0, 0) && insidePlayable(91034, -106065) && !insidePlayable(
   check(near(dh.lat, 23.8103, 2e-6) && near(dh.lon, 90.4125, 2e-6), `Dhaka = ${dh.lat.toFixed(5)} N ${dh.lon.toFixed(5)} E`);
   check(near(sy.lat, 24.8949, 2e-6) && near(sy.lon, 91.8687, 2e-6) && near(cx.lat, 21.4272, 2e-6) && near(cx.lon, 91.983, 2e-6), 'Sylhet and Cox\'s Bazar lat / lon match');
   const names: [string, number, number][] = [['Khulna', 0, 0], ['Dhaka', 91289.6, -106093.2], ['Sylhet', 240651.3, -224249.8], ['Chittagong', 249516.2, 159765.4], ['Rajshahi', -91619.1, -172740.4]];
-  for (const [n, x, z] of names) check(CoordHud.placeName(x, z) === `${n} Division`, `place name at ${n}: "${CoordHud.placeName(x, z)}"`);
+  for (const [n, x, z] of names) check(CoordHud.placeName(x, z).endsWith(`${n} Division`), `place name at ${n}: "${CoordHud.placeName(x, z)}"`);
   check(CoordHud.placeName(0, 140000) === 'Bay of Bengal', `place name in the sea: "${CoordHud.placeName(0, 140000)}"`);
   check(CoordHud.placeName(-60000, -400000) === 'Outside Bangladesh', `place name in India: "${CoordHud.placeName(-60000, -400000)}"`);
+}
+
+// Step 2c-ADMIN: district / thana / union names (reference names read from the ORIGINAL shapefiles at these points, not from the simplified json)
+{
+  const cases: [string, number, number, string[], string][] = [
+    ['Khulna (game origin)', 0, 0, ['Ward No-14', 'Khalishpur Thana'], 'Khulna District, Khulna Division'],
+    ['Dhaka', 91289.6, -106093.2, ['Ward No-98 (Rest. Area)', 'Cantonment Thana'], 'Dhaka District, Dhaka Division'],
+    ["Cox's Bazar", 249516.2, 159765.4, ['Jhilwanja Union', "Cox's Bazar Sadar Thana"], "Cox's Bazar District, Chittagong Division"],
+    ['Rajshahi', -91176.5, -173226.1, ['Ward No-20', 'Boalia Thana'], 'Rajshahi District, Rajshahi Division'],
+    ['Bogura', -11265.2, -223284.3, ['Bogra Paurashava', 'Bogra Sadar Thana'], 'Bogra District, Rajshahi Division'],
+    ['Barisal', 83032.8, 16689.8, ['Ward No-14', 'Barisal Sadar (Kotwali) Thana'], 'Barisal District, Barisal Division'],
+  ];
+  for (const [n, x, z, lines, place] of cases) {
+    const got = CoordHud.adminLines(x, z);
+    check(got.length === lines.length && got.every((l, i) => l === lines[i]) && CoordHud.placeName(x, z) === place, `admin names at ${n}: ${got.join(' | ')} | ${CoordHud.placeName(x, z)}`);
+  }
+  const syd = getBdDistricts()?.at(240651.3, -224249.8) ?? null;
+  check(syd === 'Sylhet', `Sylhet district polygon: ${syd}`);
+  check(CoordHud.adminLines(0, 140000).length === 0 && CoordHud.adminLines(-60000, -400000).length === 0, 'no union / thana line at sea or in India');
+  const t0 = performance.now();
+  for (let i = 0; i < 2000; i++) CoordHud.adminLines(-90000 + i * 90, -170000 + (i % 40) * 60);
+  const ms = performance.now() - t0;
+  check(ms < 1500, `2000 union + thana lookups in ${ms.toFixed(0)} ms (the readout asks 10 times a second)`);
 }
 
 // Step T2: horizon sea (flat sea beyond the chunks, from the map's sea mask) + offshore sea floor shape

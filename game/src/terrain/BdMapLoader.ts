@@ -24,7 +24,7 @@ export async function loadBdMap(): Promise<BdMap> {
   return new BdMap(meta, a, b);
 }
 
-/** Browser: loads bd_regions.json (divisions) and, if it exists, bd_districts.json. A missing file is not an error (the name just is not shown). */
+/** Browser: loads bd_regions.json (divisions) and bd_districts.json. A missing file is not an error (the name just is not shown). */
 export async function loadBdRegions(): Promise<{ divisions: BdRegions | null; districts: BdRegions | null }> {
   const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
   const get = async (name: string): Promise<BdRegions | null> => {
@@ -32,4 +32,14 @@ export async function loadBdRegions(): Promise<{ divisions: BdRegions | null; di
   };
   const [divisions, districts] = await Promise.all([get('bd_regions.json'), get('bd_districts.json')]);
   return { divisions, districts };
+}
+
+/** Browser: loads bd_thanas.json and bd_unions.json (1 MB + 3 MB). Called AFTER the game has started, never awaited by the boot; a missing file is not an error. */
+export async function loadBdFinerRegions(): Promise<{ thanas: BdRegions | null; unions: BdRegions | null }> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  const get = async (name: string): Promise<BdRegions | null> => {
+    try { const r = await fetch(`${base}data/${name}`); return r.ok ? new BdRegions((await r.json()) as RegionFile) : null; } catch { return null; }
+  };
+  const [thanas, unions] = await Promise.all([get('bd_thanas.json'), get('bd_unions.json')]);
+  return { thanas, unions };
 }

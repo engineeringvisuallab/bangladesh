@@ -36,7 +36,7 @@ export const txt = {
     firstPersonSwim: 'You are in the water - first person is off; get out and press P to use it again',
   },
   minimap: { north: 'N', hint: 'F4: minimap on / off' },
-  coords: { x: 'X', y: 'Y', z: 'Z', division: 'Division', district: 'District', sea: 'Bay of Bengal', foreign: 'Outside Bangladesh', country: 'Bangladesh', hint: 'F2: coordinates on / off' },
+  coords: { x: 'X', y: 'Y', z: 'Z', division: 'Division', district: 'District', thana: 'Thana', union: 'Union', sea: 'Bay of Bengal', foreign: 'Outside Bangladesh', country: 'Bangladesh', hint: 'F2: coordinates on / off' },
   debug: {
     fps: 'FPS', physicsSteps: 'Physics steps', position: 'Position', originOffset: 'Origin offset', chunk: 'Chunk', chunksLoaded: 'Chunks loaded', pending: 'Pending',
     byLod: 'By LOD', bodies: 'Physics bodies', colliders: 'Colliders', groundHeight: 'Ground height', altitude: 'Altitude', flySpeed: 'Fly speed',

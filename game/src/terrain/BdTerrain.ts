@@ -57,6 +57,23 @@ export class BdTerrain implements ElevationSource {
     return this.map ? this.map.hill(x, z) : 0;
   }
 
+  /**
+   * Hill relief (m, +/-) added to the smooth map hill: big ridges and valleys (ridged noise, `hillReliefWave` m apart), medium spurs and small bumps.
+   * Grows with the hill height, is 0 on the plain, and never digs deeper than the hill itself (so valleys stay above the plain).
+   */
+  private hillRelief(x: number, z: number, hill: number): number {
+    const T = Config.terrain;
+    const f = sm(T.hillReliefFrom, T.hillReliefFull, hill);
+    const amp = Math.min(T.hillReliefMax, hill * T.hillReliefFrac) * f;
+    const W = T.hillReliefWave;
+    const ridge = this.noise.ridged(x / W + 31.7, z / W + 17.3, 4) - 0.42; // ridge lines / valleys
+    const spur = this.noise.noise(x / (W * 0.3) + 5.1, z / (W * 0.3) + 9.4); // side spurs
+    const bump = this.noise.noise(x / 70 + 2.2, z / 70 + 7.7); // small bumps
+    const r = amp * (ridge * 0.9 + spur * 0.3 + bump * 0.03);
+    const min = -hill * 0.85; // valley floor stays above the plain
+    return r < min ? min : r;
+  }
+
   sample(x: number, z: number, out: TerrainSample): void {
     const T = Config.terrain, m = this.map;
     out.fx = 0; out.fz = 0;
@@ -74,6 +91,7 @@ export class BdTerrain implements ElevationSource {
       const n = this.noise.noise(x / 700, z / 700) * 0.65 + this.noise.noise(x / 160, z / 160) * 0.25 + this.noise.noise(x / 40, z / 40) * 0.1;
       landH += hill + n * T.reliefAmp;
       if (hill > 20) landH += this.noise.noise(x / 90, z / 90) * Math.min(8, hill * 0.05);
+      if (hill > T.hillReliefFrom) landH += this.hillRelief(x, z, hill); // ridges + valleys on the hills (no more flat plateau)
     }
     // sea floor: slopes gently away from the coast
     let seaDepth = T.seabedMin + Math.min(coast > 0 ? coast : 0, T.seabedFarM) * T.seabedSlope;
@@ -99,7 +117,7 @@ export class BdTerrain implements ElevationSource {
     // flat road: the ground is levelled to the plain height + lift, blending down over the shoulder (never in water)
     if (Number.isNaN(water)) {
       const rw = this.roads.weightAt(x, z);
-      if (rw > 0) h += (plain + Config.roads.lift - h) * rw * rw * (3 - 2 * rw);
+      if (rw > 0) h += (plain + (m ? m.hill(x, z) : 0) + Config.roads.lift - h) * rw * rw * (3 - 2 * rw);
     }
     out.h = h;
     out.water = water;

@@ -18,6 +18,8 @@ export const Config = {
     skirtDepth: 4,
     /** Tiny ground relief on the plain (m, peak). */
     reliefAmp: 0.8,
+    /** HILL RELIEF (pahar-er unchu-nichu): map hill zones are smooth plateaus, so ridges, valleys and slopes are added on top. Starts above `hillReliefFrom` m of map hill, full from `hillReliefFull`; amplitude = hill height x `hillReliefFrac`, never more than `hillReliefMax` m; `hillReliefWave` = ridge spacing (m). Approximate, not surveyed. */
+    hillReliefFrom: 12, hillReliefFull: 110, hillReliefFrac: 0.26, hillReliefMax: 170, hillReliefWave: 2400,
     /** Delta plain: height at Khulna, rise per km towards the north, lowest / highest value (m). Approximate, no DEM yet. */
     plainBase: 3.2, plainSlopePerKm: 0.085, plainMin: 1.2, plainMax: 60,
     /** Sea floor: depth at the coast (m), slope (m per m offshore), distance after which it stays flat (m). */

@@ -111,33 +111,3 @@ export async function loadBdBusStops(): Promise<BusStopFile | null> {
   const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
   try { const r = await fetch(`${base}data/bd_busstops.json`); return r.ok ? ((await r.json()) as BusStopFile) : null; } catch { return null; }
 }
-
-/** Browser: loads bd_places.json (the 0-key travel box: division > district > thana > union centres, 0.2 MB). Called AFTER the game has started; a missing file is not an error. */
-export async function loadBdPlaces(): Promise<BdPlaces | null> {
-  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-  try { const r = await fetch(`${base}data/bd_places.json`); return r.ok ? new BdPlaces((await r.json()) as PlaceFile) : null; } catch { return null; }
-}
-
-/** Browser: road TILES (public/data/roads/index.json + r_<ix>_<iz>.json, made by make_bd_road_tiles.py). Only the index is loaded here (small); a tile is fetched when the player comes near it. Null = no tiles (the whole bd_roads.json is used instead). */
-export async function loadBdRoadTiles(): Promise<RoadTileSource | null> {
-  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-  try {
-    const r = await fetch(`${base}data/roads/index.json`);
-    if (!r.ok) return null;
-    const index = (await r.json()) as RoadTileIndex;
-    if (!index || !Array.isArray(index.tiles)) return null;
-    return {
-      index,
-      load: async (key: string) => {
-        const t = await fetch(`${base}data/roads/r_${key}.json`);
-        return t.ok ? ((await t.json()) as RoadLineFile) : null;
-      },
-    };
-  } catch { return null; }
-}
-
-/** Browser: loads bd_border.json (the international boundary lines for the border wall, 0.3 MB). A missing file is not an error (no wall). */
-export async function loadBdBorder(): Promise<BorderFile | null> {
-  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-  try { const r = await fetch(`${base}data/bd_border.json`); return r.ok ? ((await r.json()) as BorderFile) : null; } catch { return null; }
-}

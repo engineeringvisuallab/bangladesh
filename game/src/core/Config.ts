@@ -32,6 +32,15 @@ export const Config = {
   /** HORIZON SEA (Step T2): flat sea beyond the loaded chunks, built from the map's sea mask. Hole round the player (no horizon sea within `holeR`, fades in up to `fadeR`: chunks load to 1000 m); cells of `cell` m; within `nearCoastM` of the coast each cell is its own quad (depth fades to the shore), farther out up to `maxRun` cells are merged; the sea goes on `margin` m beyond the map raster. */
   horizonSea: { enabled: true, cell: 500, nearCoastM: 4_000, maxRun: 16, holeR: 900, fadeR: 1_000, margin: 150_000 },
   /**
+   * INTERNATIONAL BORDER WALL (v0.22): a see-through wall `height` m high along the real international boundary (public/data/bd_border.json). Visual only (no collider).
+   * Built in `tile` m tiles within `loadR` m of the player (removed beyond `unloadR`), ground samples every `step` m, `perUpdate` tiles per update.
+   * Colour = soft cyan; opacity `alphaBottom` at the foot, `alphaTop` at the top, `alphaEdge` on the thin bright top line (`edge` m).
+   */
+  borderWall: {
+    enabled: true, height: 5, sink: 1.5, tile: 1_000, loadR: 5_000, unloadR: 6_500, step: 25, perUpdate: 3,
+    color: [0.45, 0.85, 1.0] as [number, number, number], alphaBottom: 0.3, alphaTop: 0.1, alphaEdge: 0.8, edge: 0.3,
+  },
+  /**
    * VEGETATION (Step T3, ported from the old city game): GRASS (T3a). Tufts are made in tiles of `tile` m round the player (in the main thread for now), drawn as InstancedMeshes, fading out with distance.
    * Grass grows on land that is not water, beach, road, steep or very high; meadow PATCHES (noise) with a little bare soil between (`patch.coverage` = share of land with grass).
    */

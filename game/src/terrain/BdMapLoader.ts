@@ -2,6 +2,7 @@ import { BdMap, type BdMeta } from './BdMap';
 import { BdRegions, type RegionFile } from './BdRegions';
 import type { RoadLineFile, RoadTileIndex, RoadTileSource } from '../roads/RoadLines';
 import { BdPlaces, type PlaceFile } from './BdPlaces';
+import type { BorderFile } from '../world/BorderWall';
 
 async function pixels(url: string): Promise<Uint8ClampedArray> {
   const res = await fetch(url);
@@ -74,4 +75,10 @@ export async function loadBdRoadTiles(): Promise<RoadTileSource | null> {
       },
     };
   } catch { return null; }
+}
+
+/** Browser: loads bd_border.json (the international boundary lines for the border wall, 0.3 MB). A missing file is not an error (no wall). */
+export async function loadBdBorder(): Promise<BorderFile | null> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  try { const r = await fetch(`${base}data/bd_border.json`); return r.ok ? ((await r.json()) as BorderFile) : null; } catch { return null; }
 }

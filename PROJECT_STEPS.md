@@ -1,6 +1,6 @@
 # BANGLADESH - project steps and handoff (READ THIS FIRST)
 
-Version v0.21 (2i-MINIMAP2 terrain colours + zoom on the minimap; 2h-MINIMAP real roads on the minimap added; T4b water plants added; T4a underwater look done and OK by the user; v0.17 roads / bridges / trees confirmed OK in the browser by the user; earlier: v0.11 2d-ROADS real road centre lines added; 2c-ADMIN district / thana / union names in the HUD added; T3a grass added; Step 1 terrain + Step 2a/2b flat roads + coordinate/division HUD + T1 ground look + T2 horizon sea done; full package: runnable game + complete EVCity source + data folders).
+Version v0.22 (BORDER-WALL 5 m transparent wall on the international boundary, see CHANGES_BORDER_WALL_BN.md; v0.21: 2i-MINIMAP2 terrain colours + zoom on the minimap; 2h-MINIMAP real roads on the minimap added; T4b water plants added; T4a underwater look done and OK by the user; v0.17 roads / bridges / trees confirmed OK in the browser by the user; earlier: v0.11 2d-ROADS real road centre lines added; 2c-ADMIN district / thana / union names in the HUD added; T3a grass added; Step 1 terrain + Step 2a/2b flat roads + coordinate/division HUD + T1 ground look + T2 horizon sea done; full package: runnable game + complete EVCity source + data folders).
 
 If you are an AI continuing this project from only this zip: read this file, then `README.md`, then `docs/MASTER_PROMPT_SUMMARY.md`, then do the first step below that is not marked DONE. Update this file at the end of every step (mark DONE, note what changed, list new limitations). Keep every resource inside this zip.
 
@@ -54,6 +54,7 @@ Game e apatoto sob jaiga faka, only ghaspala ar kisu pahari alaka (Bangladesh er
 | T4a | Underwater look: blue-green fog + darker light, screen overlay, sun beams (god rays), marine snow, bubbles, splash rings + spray, seabed caustics, breath bar + drowning vignette | DONE (user: "OK") |
 | 2h-MINIMAP | Real roads (BGD_roads centre lines) drawn on the minimap: Primary red, Secondary yellow, Other white, dark casing, no trails | DONE (waiting for user's browser OK) |
 | 2i-MINIMAP2 | Minimap: land / hill / river / sea / foreign colours from the map rasters, bigger circle (200 px), U key zoom (close ~1.2 km, medium ~6 km, wide ~30 km, whole country in a 340 px circle), scale text | DONE (waiting for user's browser OK) |
+| BORDER-WALL | 5 m high transparent wall along the real international boundary (`bd_border.json`, `world/BorderWall.ts`, `Config.borderWall`). Visual only; the stop line is still the 250 m raster edge (median 50 m, p90 312 m off the drawn line) -> TODO exact stop from the border polyline | DONE (waiting for user's browser OK) |
 | T4b | Water plants on the bed (`SeabedDecor`): sea grass + seaweed in the sea, lily pads + lotus + a few weeds in rivers. NO rocks, NO coral, NO flowers | DONE (waiting for user's browser OK) |
 | T4c | Fish / marine life (`MarineLife`, `ReefFish`, `BigMarine`; river fish + sea fish, approximation) | TODO |
 | T4d | Water wave / look tuning (`WaterWaves`, `WaterChunkBuilder`) if needed | TODO |

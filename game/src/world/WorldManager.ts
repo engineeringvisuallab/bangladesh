@@ -16,6 +16,7 @@ import type { TreeChunkData } from '../vegetation/TreeTypes';
 import { Q } from '../core/Quality';
 import { getBdRoadLines } from '../roads/RoadLines';
 import { RoadLabels } from '../roads/RoadLabels';
+import { BorderWall, getBdBorder } from './BorderWall';
 import { BridgePhysics } from '../roads/BridgePhysics';
 
 /** Live numbers for the optional debug overlay (F3). */
@@ -93,6 +94,8 @@ export class WorldManager {
   private treePlacer: TreePlacer | null = null;
   /** Name labels of the road centre lines (key 3); null without road lines. */
   private roadLabels: RoadLabels | null = null;
+  private borderWall: BorderWall | null = null;
+  private borderSc = this.terrain.makeSample();
   private roadLinesOn = Config.roadLines.startOn;
   private builtTotal = 0;
   private disposedTotal = 0;
@@ -141,6 +144,12 @@ export class WorldManager {
       const L = Config.roadLines;
       this.roadLabels = new RoadLabels(this.root, rl0, (x, z) => this.terrain.heightAt(x, z), { spacing: L.labelSpacing, max: L.labelMax, showDist: L.labelDist, lift: L.labelLift });
       if (this.roadLinesOn) this.roadLabels.setVisible(true);
+    }
+
+    const bdBorder = getBdBorder();
+    if (bdBorder && Config.borderWall.enabled) { // transparent wall along the international boundary: stands on the ground, or on the water surface where the border runs over a river / the sea
+      const bs = this.borderSc;
+      this.borderWall = new BorderWall(this.root, bdBorder, (x, z) => { this.terrain.sample(x, z, bs); return !Number.isNaN(bs.water) && bs.h < bs.water ? bs.water : bs.h; }, Config.borderWall);
     }
 
     if (Config.vegetation.trees.enabled && GroundMaterial.available) { // needs a browser (canvas textures)
@@ -205,6 +214,7 @@ export class WorldManager {
     this.treePhysics.update(dt, this.playerWorld.x, this.playerWorld.z);
 
     this.roadLabels?.update(dt, this.playerWorld.x, this.playerWorld.z);
+    this.borderWall?.update(dt, this.playerWorld.x, this.playerWorld.z);
     if (this.grass && this.grassAssets && this.grassSource) {
       windGust.update(time);
       this.grassAssets.update(time);
@@ -532,6 +542,7 @@ export class WorldManager {
     for (const key of [...this.chunks.keys()]) this.unload(key);
     this.treePhysics.dispose();
     this.roadLabels?.dispose();
+    this.borderWall?.dispose();
     this.grass?.dispose();
     this.treeAssets?.dispose();
     this.grassSource?.dispose();

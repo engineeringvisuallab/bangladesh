@@ -13,3 +13,8 @@ console.log('cells', r.loadedCells, 'ms', Date.now() - t0, 'children', root.chil
 console.log('nearest at station', r.nearest(s.x, s.z, 400));
 let tri = 0; root.traverse((o: any) => { if (o.geometry?.index) tri += o.geometry.index.count / 3; }); console.log('triangles', tri);
 r.update(s.x + 60000, s.z, root); for (let i = 0; i < 5; i++) r.update(s.x + 60000, s.z, root); console.log('after moving far: cells', r.loadedCells);
+// minimap hooks: whole country gives every line and station; a tiny box far away gives none
+let nl = 0, ns = 0; r.forEachLineIn(-1e7, -1e7, 1e7, 1e7, () => nl++); r.forEachStationIn(-1e7, -1e7, 1e7, 1e7, () => ns++);
+let nf = 0; r.forEachLineIn(1e6, 1e6, 1e6 + 10, 1e6 + 10, () => nf++);
+console.log('minimap hooks: lines', nl, 'stations', ns, 'far box lines', nf);
+if (nl !== f.lines.length || ns !== f.stations.length || nf !== 0) { console.log('FAIL minimap hooks'); process.exit(1); }

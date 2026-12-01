@@ -212,6 +212,35 @@ export class RailLines {
     }
   }
 
+  private bboxes: Float64Array | null = null;
+
+  /** MINIMAP: calls `cb(gauge, pts)` for every rail line that touches the rectangle; `pts` = absolute [x0, z0, x1, z1, ...] game metres. */
+  forEachLineIn(x0: number, z0: number, x1: number, z1: number, cb: (gauge: number, pts: number[]) => void): void {
+    const L = this.file.lines;
+    if (!this.bboxes) {
+      const b = new Float64Array(L.length * 4);
+      L.forEach((l, i) => {
+        let x = l.p[0], z = l.p[1], a = x, c = z, d = x, e = z;
+        for (let k = 2; k + 1 < l.p.length; k += 2) { x += l.p[k]; z += l.p[k + 1]; if (x < a) a = x; if (x > d) d = x; if (z < c) c = z; if (z > e) e = z; }
+        b.set([a, c, d, e], i * 4);
+      });
+      this.bboxes = b;
+    }
+    const b = this.bboxes;
+    for (let i = 0; i < L.length; i++) {
+      if (b[i * 4 + 2] < x0 || b[i * 4] > x1 || b[i * 4 + 3] < z0 || b[i * 4 + 1] > z1) continue;
+      const p = L[i].p, pts = [p[0], p[1]];
+      let x = p[0], z = p[1];
+      for (let k = 2; k + 1 < p.length; k += 2) { x += p[k]; z += p[k + 1]; pts.push(x, z); }
+      cb(L[i].g, pts);
+    }
+  }
+
+  /** MINIMAP: calls `cb(x, z)` for every station inside the rectangle. */
+  forEachStationIn(x0: number, z0: number, x1: number, z1: number, cb: (x: number, z: number) => void): void {
+    for (const s of this.file.stations) if (s.x >= x0 && s.x <= x1 && s.z >= z0 && s.z <= z1) cb(s.x, s.z);
+  }
+
   /** Nearest track within `maxDist` m: gauge name, whether the gauge is estimated, line name, distance. */
   nearest(x: number, z: number, maxDist = 30): { gauge: string; estimated: boolean; name: string; dist: number } | null {
     let best = maxDist, bi = -1;

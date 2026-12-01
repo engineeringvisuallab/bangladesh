@@ -1,6 +1,8 @@
 import { Config } from '../core/Config';
 import { txt } from '../i18n';
 import { getBdRoadLines } from '../roads/RoadLines';
+import { getBdRailLines } from '../rail/RailLines';
+import { getBdBusStops } from '../roads/BusStops';
 import { getBdMap } from '../terrain/BdMap';
 
 /**
@@ -187,6 +189,38 @@ export class MiniMap {
         for (let i = 0; i < a.length; i += 4) { c.moveTo(a[i], a[i + 1]); c.lineTo(a[i + 2], a[i + 3]); }
         c.stroke();
       }
+    }
+    // railways (dark casing + gauge colour + dark dashes = rail look): metre grey, broad orange, dual purple; stations = white squares; bus stops = blue dots (close + medium zoom)
+    const rw = getBdRailLines();
+    if (rw) {
+      const pad = 12, RCOL = ['#aab4c0', '#ff9800', '#d05ce3'], RW = this.zoom >= 2 ? 1.6 : 2.6;
+      const byG: number[][][] = [[], [], []];
+      rw.forEachLineIn(cx - half - pad, cz - half - pad, cx + half + pad, cz + half + pad, (g, pts) => {
+        const o: number[] = [];
+        for (let i = 0; i + 1 < pts.length; i += 2) { const p = this.px(pts[i], pts[i + 1], cx, cz); o.push(p.px, p.py); }
+        (byG[g] ?? byG[0]).push(o);
+      });
+      c.lineJoin = 'round'; c.lineCap = 'butt';
+      const path = (): void => { c.beginPath(); for (const gl of byG) for (const o of gl) { c.moveTo(o[0], o[1]); for (let i = 2; i < o.length; i += 2) c.lineTo(o[i], o[i + 1]); } };
+      c.setLineDash([]); c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = RW + 2; path(); c.stroke();
+      for (let g = 0; g < 3; g++) {
+        if (!byG[g].length) continue;
+        c.strokeStyle = RCOL[g]; c.lineWidth = RW; c.beginPath();
+        for (const o of byG[g]) { c.moveTo(o[0], o[1]); for (let i = 2; i < o.length; i += 2) c.lineTo(o[i], o[i + 1]); }
+        c.stroke();
+      }
+      if (this.zoom <= 1) { c.setLineDash([5, 5]); c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = RW; path(); c.stroke(); c.setLineDash([]); }
+      const sz = this.zoom <= 1 ? 6 : 4;
+      rw.forEachStationIn(cx - half - pad, cz - half - pad, cx + half + pad, cz + half + pad, (x, z) => {
+        const p = this.px(x, z, cx, cz);
+        c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.2; c.fillRect(p.px - sz / 2, p.py - sz / 2, sz, sz); c.strokeRect(p.px - sz / 2, p.py - sz / 2, sz, sz);
+      });
+    }
+    const bs = getBdBusStops();
+    if (bs && this.zoom <= 1) {
+      const r = this.zoom === 0 ? 3 : 2;
+      c.fillStyle = '#2a8cff'; c.strokeStyle = '#fff'; c.lineWidth = 1;
+      bs.forEachIn(cx - half - 4, cz - half - 4, cx + half + 4, cz + half + 4, (x, z) => { const p = this.px(x, z, cx, cz); c.beginPath(); c.arc(p.px, p.py, r, 0, Math.PI * 2); c.fill(); c.stroke(); });
     }
     // roads (hand-written test data, off in the game)
     c.strokeStyle = '#2b2c30'; c.lineJoin = 'round'; c.lineCap = 'butt';

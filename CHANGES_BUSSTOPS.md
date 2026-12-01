@@ -19,3 +19,6 @@
 
 ## Not used yet from the same shapefile (ideas)
 8130 street lamps, 111 traffic signals, 916 crossings, 54 mini roundabouts, 48 motorway junctions, 26 rest areas (points); 282 road polygons (service areas, platforms, pedestrian areas).
+
+## Minimap (added later)
+Bus stops are blue dots on the minimap at close and medium zoom (hidden at wide / whole-country zoom, too many). `BusStops.forEachIn` feeds it. Edited: `src/ui/MiniMap.ts`.

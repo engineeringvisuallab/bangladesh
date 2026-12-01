@@ -25,3 +25,6 @@ Unnamed lines (about 60% of them) only get the position rule, so dual-gauge sect
 
 ## Known test status
 `npm run typecheck`, `npm run build`, `npm run test:rail` pass. `npm run test:stream` has 4 FAIL lines (road crossing dash, road ribbon facing, bend corner patch, road file count) that are IDENTICAL in the original Bangladesh_full.zip: they are not caused by railways. Not looked at in a browser by the AI.
+
+## Minimap (added later)
+`src/ui/MiniMap.ts` now draws the railways (casing + gauge colour: metre grey, broad orange, dual purple; dashed look at close / medium zoom) and stations (white squares) at every zoom. `RailLines.forEachLineIn / forEachStationIn` feed it.

@@ -34,6 +34,15 @@ export class BusStops {
   get loadedCells(): number { return this.cells.size; }
   attachTerrain(groundAt: (x: number, z: number) => number): void { this.groundAt = groundAt; }
 
+  /** MINIMAP: calls `cb(x, z)` for every bus stop inside the rectangle (uses the 1000 m cells). */
+  forEachIn(x0: number, z0: number, x1: number, z1: number, cb: (x: number, z: number) => void): void {
+    const C = this.opt.cell;
+    for (let ix = Math.floor(x0 / C); ix <= Math.floor(x1 / C); ix++) for (let iz = Math.floor(z0 / C); iz <= Math.floor(z1 / C); iz++) for (const i of this.byCell.get(`${ix}_${iz}`) ?? []) {
+      const x = this.f.stops[i * 3], z = this.f.stops[i * 3 + 1];
+      if (x >= x0 && x <= x1 && z >= z0 && z <= z1) cb(x, z);
+    }
+  }
+
   /** Name of the nearest stop within `maxDist` m (empty string if it has none), or null. */
   nearest(x: number, z: number, maxDist = 30): { name: string; dist: number } | null {
     const C = this.opt.cell, cx = Math.floor(x / C), cz = Math.floor(z / C);

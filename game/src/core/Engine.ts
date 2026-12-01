@@ -18,6 +18,8 @@ import { PersonModel, ENGINEER_LOOK } from '../people';
 import { InputManager } from '../input/InputManager';
 import { VoiceManager } from '../audio/VoiceManager';
 import { Environment } from '../environment';
+import { WaterFX } from '../water';
+import { OxygenHUD } from '../ui/OxygenHUD';
 import type { TimeMode } from '../environment/DayNight';
 import { Toast } from '../ui/Toast';
 import { SettingsMenu } from '../ui/SettingsMenu';
@@ -69,6 +71,10 @@ export class Engine {
   readonly input: InputManager;
   readonly world: WorldManager;
   private environment: Environment;
+  /** Underwater look, splashes, bubbles, breath bar (Step T4a). */
+  private waterFx!: WaterFX;
+  private oxygenHud!: OxygenHUD;
+  private waterFocus = new THREE.Vector3();
   private shadows: ShadowManager;
   private weather: WeatherSystem;
   private cameraController: CameraController;
@@ -171,6 +177,8 @@ export class Engine {
         hint: (text) => this.toast.show(text, 5200),
         getCameraElevation: () => this.orbit.elevation,
         isOxygenUnlimited: () => this.hudSettings.values.infiniteOxygen,
+        onSplash: (wx, wz, strength) => this.waterFx?.splash(wx, wz, strength),
+        onBlackout: () => this.toast?.show(txt.water.blackout, 3600),
       },
       spawn,
     );
@@ -230,6 +238,18 @@ export class Engine {
       dayLen: (Config.environment.dayNight.dayMinutes + Config.environment.dayNight.nightMinutes) * 60,
       groundAt: (x, z) => this.world.terrain.heightAt(x, z),
     });
+    this.waterFx = new WaterFX({
+      root: this.world.root,
+      camera: this.camera,
+      terrain: this.world.terrain,
+      ground: this.world.groundMaterial,
+      environment: this.environment,
+      water: this.world.water,
+      container,
+      pxHeight: () => this.renderer.domElement.height,
+    });
+    this.waterFx.setQuality(this.hudSettings.values.waterQuality);
+    this.oxygenHud = new OxygenHUD(container);
     this.debug = new DebugPanel(container);
     this.coordHud = new CoordHud(container);
     this.miniMap = new MiniMap(container);
@@ -422,6 +442,17 @@ export class Engine {
     this.player.model.setUmbrella(this.weather.umbrellaWanted && this.hudSettings.values.rainUmbrella && this.player.active && !this.player.inVehicle);
     this.world.update(dt, this.time.elapsed, this.camera, this.cameraController.isFreeFly);
     this.hud.setLoading(this.player.active && !this.player.inVehicle && !this.player.ready);
+    { // water: under-water look, bubbles, breath bar (BEFORE the environment applies fog / light)
+      const P = Config.player;
+      this.player.getWorldPosition(this.waterFocus);
+      if (this.waterFx.qualityLevel !== this.hudSettings.values.waterQuality) this.waterFx.setQuality(this.hudSettings.values.waterQuality);
+      this.waterFx.update(dt, this.time.elapsed);
+      if (this.player.headUnder) this.waterFx.diverBubbles(dt, this.waterFocus.x, this.waterFocus.y + 0.7, this.waterFocus.z, this.player.horizSpeed > 2 ? 1.6 : 1);
+      const unlimited = this.hudSettings.values.infiniteOxygen;
+      this.oxygenHud.update(this.player.oxygen, this.player.headUnder || this.player.oxygen < 0.995, unlimited, P.oxygenSeconds);
+      const drown = unlimited ? 0 : this.player.oxygen <= 0 ? Math.min(1, this.player.drownTime / P.drownGrace) : this.player.headUnder && this.player.oxygen < 0.18 ? ((0.18 - this.player.oxygen) / 0.18) * 0.35 : 0;
+      this.waterFx.setDrowning(drown);
+    }
     this.environment.update(this.camera, dt);
     NightLamps.on = this.environment.lampOn;
 
@@ -636,6 +667,8 @@ export class Engine {
     this.boats.dispose();
     this.vehicles.dispose();
     this.player.dispose();
+    this.oxygenHud.dispose();
+    this.waterFx.dispose();
     this.world.dispose();
     for (const m of this.warmModels) m.dispose();
     this.renderer.dispose();

@@ -38,6 +38,26 @@ uniform vec3 uGrassMean;
 uniform vec3 uDirtMean;
 uniform vec3 uRockMean;
 uniform vec3 uSandMean;
+uniform float uWaterY;      // water surface height near the player (sea level when there is no river / sea around)
+uniform float uCaustic;     // 0 = no caustics (water quality low), 1 = full
+uniform float uCausticTime;
+uniform vec2 uWaterCam;     // camera x,z (local): river caustics only show near the camera
+
+// Moving light net on the river / sea bed: sun light focused by the waves (tileable, about 18 m per tile).
+float bdCaustic(vec2 uv, float t) {
+  vec2 p = mod(uv * 0.35, 6.2831853) - 250.0;
+  vec2 i = p;
+  float c = 1.0;
+  float inten = 0.005;
+  for (int n = 0; n < 4; n++) {
+    float tt = t * (1.0 - (3.5 / float(n + 1)));
+    i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
+    c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten)));
+  }
+  c /= 4.0;
+  c = 1.17 - pow(c, 1.4);
+  return clamp(pow(abs(c), 8.0), 0.0, 1.5);
+}
 
 // Texture DETAIL = texture colour / its average, sampled at two scales (so the tile repeat is not visible).
 vec3 bdDetail(sampler2D t, vec3 mean, vec2 p, float s1, float s2) {
@@ -145,6 +165,17 @@ export const GROUND_FRAG_COLOR = /* glsl */ `
   }
 
   col = pow(col, vec3(2.2)); // authored in sRGB-ish values, the shader works in linear
+  // CAUSTICS (T4a): moving light net on the bed in 0..20 m of water (daylight only, strength from WaterFX)
+  {
+    float inW = smoothstep(-0.1, 0.4, uWaterY - h);
+    float lakeGate = abs(uWaterY) < 0.5 ? 1.0 : 1.0 - smoothstep(110.0, 180.0, distance(vWPos.xz, uWaterCam));
+    float depthW = max(uWaterY - h, 0.0);
+    float causticAmt = uCaustic * inW * lakeGate * smoothstep(0.0, 0.6, depthW) * (1.0 - smoothstep(2.0, 20.0, depthW));
+    if (causticAmt > 0.002) {
+      float cz = bdCaustic(ap, uCausticTime);
+      col *= 1.0 + cz * causticAmt * 2.6 * clamp(nrm.y, 0.0, 1.0);
+    }
+  }
   diffuseColor.rgb = col;
 }
 `;
@@ -152,6 +183,10 @@ export const GROUND_FRAG_COLOR = /* glsl */ `
 export class GroundMaterial {
   readonly material: THREE.MeshLambertMaterial;
   private uOrigin = { value: new THREE.Vector2() };
+  private uWaterY = { value: 0 };
+  private uCaustic = { value: 0 };
+  private uCausticTime = { value: 0 };
+  private uWaterCam = { value: new THREE.Vector2() };
   private ground: GroundTextures;
 
   /** The ground textures are painted on a canvas: not available without a browser (the headless test uses plain vertex colours). */
@@ -162,6 +197,10 @@ export class GroundMaterial {
     const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uOrigin = this.uOrigin;
+      shader.uniforms.uWaterY = this.uWaterY;
+      shader.uniforms.uCaustic = this.uCaustic;
+      shader.uniforms.uCausticTime = this.uCausticTime;
+      shader.uniforms.uWaterCam = this.uWaterCam;
       const G = this.ground;
       shader.uniforms.uGrassTex = { value: G.grass };
       shader.uniforms.uDirtTex = { value: G.dirt };
@@ -179,12 +218,19 @@ export class GroundMaterial {
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + GROUND_FRAG_COLOR);
       patchWet(shader, { darken: 0.34, gloss: 0.55, puddle: 0.7, beach: true }); // rain: wet ground, puddles, storm foam on the beach
     };
-    m.customProgramCacheKey = () => 'bd-ground-v1-wet';
+    m.customProgramCacheKey = () => 'bd-ground-v2-caustic';
     this.material = m;
   }
 
   /** Absolute world x / z of the floating origin (call every frame or on origin:shift). */
   setOrigin(x: number, z: number): void { this.uOrigin.value.set(x, z); }
+  /** Water near the player: surface height, caustic strength 0..1, clock, camera local x / z (see water/Underwater.ts). */
+  setWater(waterY: number, caustic: number, time: number, camX: number, camZ: number): void {
+    this.uWaterY.value = waterY;
+    this.uCaustic.value = caustic;
+    this.uCausticTime.value = time * 0.8;
+    this.uWaterCam.value.set(camX, camZ);
+  }
   setWireframe(on: boolean): void { this.material.wireframe = on; }
 
   dispose(): void {

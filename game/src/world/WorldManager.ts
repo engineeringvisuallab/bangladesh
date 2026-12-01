@@ -66,6 +66,8 @@ export class WorldManager {
   private clampTmp = { x: 0, z: 0 };
   /** Ground look (Step T1): painted textures + procedural colours; without a browser (headless test) plain vertex colours. */
   private ground: GroundMaterial | null = GroundMaterial.available ? new GroundMaterial() : null;
+  /** The ground material (null without a browser): the underwater caustics are set on it by water/Underwater.ts. */
+  get groundMaterial(): GroundMaterial | null { return this.ground; }
   private terrainMat: THREE.MeshLambertMaterial = this.ground ? this.ground.material : new THREE.MeshLambertMaterial({ vertexColors: true });
   private roadMat = new THREE.MeshLambertMaterial({ color: 0x2a2b2e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   /** Real road centre lines (Step 2d): flat colour, no lighting, a little in front of the ground. */

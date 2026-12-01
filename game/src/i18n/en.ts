@@ -67,6 +67,12 @@ export const txt = {
     calledShore: (m: number) => `Speedboat put on the water (about ${m} m away) - walk to it and press F.`,
     noWater: 'No water nearby - go to a river or the sea and call the speedboat again.',
   },
+  water: {
+    breath: (secs: number) => `🫧 Breath: ${secs} s`,
+    breathUnlimited: '🫧 Oxygen: unlimited',
+    breathOut: '⚠️ Out of breath! Swim up (Space)',
+    blackout: '😵 You ran out of breath and passed out - you were brought up to the surface',
+  },
   combat: { weapon: {} as Record<string, string>, wanted: 'Wanted', police: 'Police', reloading: 'Reloading...', noAmmo: 'No ammo' },
   voice: {
     welcome: 'Welcome to Bangladesh!',

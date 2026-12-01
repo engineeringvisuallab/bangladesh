@@ -20,6 +20,11 @@ import { MiniMap } from '../src/ui/MiniMap';
 import { BridgePhysics } from '../src/roads/BridgePhysics';
 import { GrassAssets, GrassManager, GrassPlacer, GrassTileSource } from '../src/vegetation';
 import { GRASS_STRIDE } from '../src/vegetation/TreeTypes';
+import { GodRays } from '../src/water/GodRays';
+import { SeabedDecor } from '../src/water/SeabedDecor';
+import { SplashRings } from '../src/water/SplashRings';
+import { WaterParticles } from '../src/water/WaterParticles';
+import { GROUND_FRAG_COLOR, GROUND_FRAG_HEADER } from '../src/terrain/GroundMaterial';
 
 Config.roads.testRoads = true; // the Step 2a / 2b tests below use the 7 hand-written Khulna roads (off in the game since Step 2g)
 
@@ -522,6 +527,120 @@ world.dispose();
   check(root.children.length === 0 && gm.tileCount === 0, 'grass manager dispose frees every tile');
   assets.dispose();
   src.dispose();
+}
+
+// ---------- T4a: underwater look (god rays, splash rings, particles, caustics shader) ----------
+{
+  const root = new THREE.Group();
+  const rings = new SplashRings(root);
+  rings.trigger(10, 0, 20, 1);
+  rings.update(0.5);
+  let vis = 0; root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.visible) vis++; });
+  check(vis >= 1, `splash: ${vis} foam ring(s) visible half a second after the splash`);
+  rings.update(2.5);
+  vis = 0; root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.visible) vis++; });
+  check(vis === 0, 'splash rings are gone after 3 s');
+  rings.dispose();
+  check(root.children.length === 0, 'splash rings dispose removes the meshes');
+
+  const root2 = new THREE.Group();
+  const rays = new GodRays(root2);
+  const grp = root2.children[0] as THREE.Group;
+  const cam = new THREE.Vector3(0, -3, 0);
+  const sun = new THREE.Vector3(0.3, 0.8, 0.2).normalize();
+  const tint = new THREE.Color(0.02, 0.2, 0.3);
+  rays.setQuality(2);
+  rays.update(1, cam, 0, 0, sun, 1, tint);
+  check(!grp.visible, 'god rays: hidden while the camera is in the air');
+  rays.update(1, cam, 0, 1, sun, 1, tint);
+  const nVis = grp.children.filter((c) => c.visible).length;
+  check(grp.visible && nVis === 28, `god rays: ${nVis} beams under water at quality 2 (sun up)`);
+  rays.setQuality(1);
+  rays.update(1, cam, 0, 1, sun, 1, tint);
+  check(grp.children.filter((c) => c.visible).length === 14, 'god rays: 14 beams at quality 1');
+  rays.update(1, cam, 0, 1, new THREE.Vector3(0.9, 0.01, 0.1).normalize(), 1, tint);
+  check(!grp.visible, 'god rays: none when the sun is on the horizon');
+  rays.update(1, cam, 0, 1, sun, 0, tint);
+  check(!grp.visible, 'god rays: none at night');
+  rays.setQuality(0);
+  rays.update(1, cam, 0, 1, sun, 1, tint);
+  check(!grp.visible, 'god rays: off at quality 0');
+  // beams stay inside the square round the camera while the camera moves
+  rays.setQuality(2);
+  let outside = 0;
+  for (let k = 0; k < 40; k++) {
+    cam.set(k * 37.3, -3, -k * 21.1);
+    rays.update(1 + k * 0.1, cam, 0, 1, sun, 1, tint);
+    for (const c of grp.children) if (Math.abs(c.position.x - cam.x) > 48.01 || Math.abs(c.position.z - cam.z) > 48.01) outside++;
+  }
+  check(outside === 0, 'god rays wrap round the camera (0 beams outside the 96 m square while moving 1.7 km)');
+  rays.dispose();
+  check(root2.children.length === 0, 'god rays dispose removes the group');
+
+  const root3 = new THREE.Group();
+  const parts = new WaterParticles(root3);
+  parts.setQuality(2);
+  let threw = false;
+  try {
+    parts.emitBubbles(0, -2, 0, 12, 0.3);
+    parts.emitSpray(0, 0, 0, 1);
+    for (let f = 0; f < 60; f++) parts.update(1 / 60, f / 60, new THREE.Vector3(0, -2, 0), 1, 0, 720, 60, 1);
+    for (let f = 0; f < 60; f++) parts.update(1 / 60, 1 + f / 60, new THREE.Vector3(0, 5, 0), 0, 0, 720, 60, 1);
+  } catch { threw = true; }
+  check(!threw, 'water particles: bubbles, spray and marine snow update without errors (under water and in the air)');
+  parts.dispose();
+  check(root3.children.length === 0, 'water particles dispose removes the points');
+
+  check(GROUND_FRAG_HEADER.includes('uniform float uCaustic') && GROUND_FRAG_HEADER.includes('float bdCaustic('), 'ground shader declares the caustic uniforms and function');
+  check(GROUND_FRAG_COLOR.indexOf('bdCaustic(ap') > GROUND_FRAG_COLOR.indexOf('pow(col, vec3(2.2))'), 'ground shader: caustics are added after the colour is made linear');
+}
+
+// ---------- T4b: water plants on the bed (sea grass, seaweed, lily pads, lotus) ----------
+{
+  const Tw = world.terrain, sc2 = Tw.makeSample();
+  // a river point (fresh water > 0.5 m, 1.5 .. 5 m deep) near Khulna and an open-sea point
+  let river: { x: number; z: number } | null = null;
+  for (let z = -4000; z <= 4000 && !river; z += 50) for (let x = 0; x <= 4000 && !river; x += 50) { Tw.sample(x, z, sc2); if (!Number.isNaN(sc2.water) && sc2.water > 0.6 && sc2.water - sc2.h > 1.5 && sc2.water - sc2.h < 5) river = { x, z }; }
+  const sea = { x: 0, z: 128000 };
+  const run = (at: { x: number; z: number }, quality: number) => {
+    const root = new THREE.Group();
+    const d = new SeabedDecor(root, Tw);
+    d.setQuality(quality);
+    for (let f = 0; f < 140; f++) d.update(0.3, f * 0.3, at.x, at.z);
+    const counts: Record<string, number> = {};
+    let aboveWater = 0, belowBed = 0, total = 0;
+    const m = new THREE.Matrix4(), p = new THREE.Vector3();
+    for (const o of root.children as THREE.InstancedMesh[]) {
+      counts[o.name] = o.count;
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m); p.setFromMatrixPosition(m);
+        Tw.sample(p.x, p.z, sc2);
+        total++;
+        if (Number.isNaN(sc2.water)) { aboveWater++; continue; }
+        if (o.name !== 'lilyPad' && o.name !== 'lotusBloom' && p.y > sc2.water) aboveWater++;
+        if (p.y < sc2.h - 0.5) belowBed++;
+      }
+    }
+    return { d, root, counts, aboveWater, belowBed, total };
+  };
+  check(river !== null, `water plants test: river point found (${river?.x}, ${river?.z})`);
+  if (river) {
+    const r = run(river, 1);
+    check((r.counts.lilyPad ?? 0) > 0 && (r.counts.seaGrass ?? 0) === 0, `river: ${r.counts.lilyPad} lily pads, ${r.counts.lotusBloom} lotus, ${r.counts.seaweed} river weeds, no sea grass`);
+    check(r.aboveWater === 0 && r.belowBed === 0, `river plants: none on dry ground / above the water, none buried (${r.total} plants)`);
+    r.d.dispose();
+    check(r.root.children.length === 0, 'water plants dispose removes the meshes');
+  }
+  const s1 = run(sea, 1);
+  check((s1.counts.seaGrass ?? 0) + (s1.counts.seaweed ?? 0) > 0 && (s1.counts.lilyPad ?? 0) === 0 && (s1.counts.lotusBloom ?? 0) === 0, `sea: ${s1.counts.seaGrass} sea grass, ${s1.counts.seaweed} seaweed, no lily pads`);
+  check(s1.aboveWater === 0 && s1.belowBed === 0, `sea plants: none above the surface, none buried (${s1.total} plants)`);
+  s1.d.dispose();
+  const land = run({ x: 24, z: 300 }, 2);
+  check(land.total === 0, 'no water plants on dry land (Khulna start, 70..100 m radius)');
+  land.d.dispose();
+  const q0 = run(sea, 0), q2 = run(sea, 2);
+  check(q0.total <= s1.total && s1.total <= q2.total, `quality scales the plants: ${q0.total} / ${s1.total} / ${q2.total}`);
+  q0.d.dispose(); q2.d.dispose();
 }
 
 console.log(fail === 0 ? '\nALL PASSED' : `\n${fail} FAILED`);

@@ -149,7 +149,7 @@ export const Config = {
     /** Key 3 shows / hides the lines and their class labels; they start HIDDEN. Lift added per LOD (m): the coarse terrain of far chunks can be above the exact height. */
     startOn: false, lodLift: [0, 0.4, 1.5, 4] as number[],
     /** Labels: one every `labelSpacing` m along a line (at most `labelMax` in all), drawn within `labelDist` m, `labelLift` m above the ground. */
-    labelSpacing: 1500, labelMax: 6000, labelDist: 4000, labelLift: 9,
+    labelSpacing: 1500, labelMax: 30000, labelDist: 4000, labelLift: 9,
     /**
      * ROAD SURFACE + AUTOMATIC BRIDGES (Step 2g, prototype): a flat asphalt ribbon laid on the ground along every real road (the terrain is NOT changed).
      * Widths are ASSUMED (the shapefile has no width): half width (m) for Primary, Secondary, Other road, Trail (EVCity classes: R4 / R2 / collector).

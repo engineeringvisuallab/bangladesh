@@ -69,7 +69,7 @@ export class CoordHud {
     this.el.textContent = [
       `${txt.coords.x} ${p.x.toFixed(1)}   ${txt.coords.y} ${p.y.toFixed(1)}   ${txt.coords.z} ${p.z.toFixed(1)}`,
       formatLatLon(this.ll),
-      ...(CoordHud.roadLine(p.x, p.z) ?? []),
+      ...(CoordHud.roadLine(p.x, p.z) ? [CoordHud.roadLine(p.x, p.z) as string] : []),
       ...CoordHud.adminLines(p.x, p.z),
       CoordHud.placeName(p.x, p.z),
     ].join('\n');

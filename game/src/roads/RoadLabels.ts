@@ -2,9 +2,8 @@ import * as THREE from 'three';
 import { COLOURS, type RoadLines } from './RoadLines';
 
 /**
- * Name labels of the real road centre lines (key 3, Step 2d-LABELS). The BGD_roads shapefile has NO road name or number, only the class
- * (Primary Route / Secondary Route / Other road): so the label shows that class, in the colour of its line. Nothing is invented.
- * One shared texture per class; one sprite per label point, built on the first use. Parent = world.root, absolute world coordinates.
+ * Name labels of the real road centre lines (key 3). With the OSM road file the label shows the real road name, else the class (Primary Route / ...), in the colour of its line. Nothing is invented.
+ * One texture per name, one sprite per label point, both made when the label first comes near the player. Parent = world.root, absolute world coordinates.
  */
 export interface RoadLabelOptions { spacing: number; max: number; showDist: number; lift: number }
 
@@ -27,8 +26,9 @@ function labelTexture(text: string, rgb: [number, number, number]): THREE.Canvas
 
 export class RoadLabels {
   readonly group = new THREE.Group();
-  private sprites: { s: THREE.Sprite; x: number; z: number }[] = [];
-  private mats = new Map<number, THREE.SpriteMaterial>();
+  /** `s` is made the first time the label comes within `showDist` (thousands of road names: textures only for the ones near the player). */
+  private sprites: { s: THREE.Sprite | null; x: number; z: number; cls: number; name: string }[] = [];
+  private mats = new Map<string, THREE.SpriteMaterial>();
   private built = false;
   private acc = 0;
 
@@ -48,19 +48,21 @@ export class RoadLabels {
 
   private build(): void {
     this.built = true;
-    for (const p of this.roads.labelPoints(this.opt.spacing, this.opt.max)) {
-      let m = this.mats.get(p.cls);
-      if (!m) {
-        m = new THREE.SpriteMaterial({ map: labelTexture(p.name, COLOURS[p.cls] ?? COLOURS[2]), depthTest: false, transparent: true, fog: false });
-        this.mats.set(p.cls, m);
-      }
-      const s = new THREE.Sprite(m);
-      s.renderOrder = 10;
-      s.position.set(p.x, this.heightAt(p.x, p.z) + this.opt.lift, p.z);
-      s.visible = false;
-      this.group.add(s);
-      this.sprites.push({ s, x: p.x, z: p.z });
+    for (const p of this.roads.labelPoints(this.opt.spacing, this.opt.max)) this.sprites.push({ s: null, x: p.x, z: p.z, cls: p.cls, name: p.name });
+  }
+
+  private make(r: { x: number; z: number; cls: number; name: string }): THREE.Sprite {
+    const k = `${r.cls}|${r.name}`;
+    let m = this.mats.get(k);
+    if (!m) {
+      m = new THREE.SpriteMaterial({ map: labelTexture(r.name, COLOURS[r.cls] ?? COLOURS[2]), depthTest: false, transparent: true, fog: false });
+      this.mats.set(k, m);
     }
+    const s = new THREE.Sprite(m);
+    s.renderOrder = 10;
+    s.position.set(r.x, this.heightAt(r.x, r.z) + this.opt.lift, r.z);
+    this.group.add(s);
+    return s;
   }
 
   /** Call every frame with the player's world position: only labels within `showDist` are drawn, each sized by its distance so it stays readable. */
@@ -71,8 +73,12 @@ export class RoadLabels {
     this.acc = 0;
     for (const r of this.sprites) {
       const d = Math.hypot(r.x - px, r.z - pz);
-      r.s.visible = d < this.opt.showDist;
-      if (r.s.visible) { const w = Math.min(320, Math.max(14, d * 0.07)); r.s.scale.set(w, w / 4, 1); }
+      const on = d < this.opt.showDist;
+      if (on && !r.s) r.s = this.make(r);
+      if (r.s) {
+        r.s.visible = on;
+        if (on) { const w = Math.min(320, Math.max(14, d * 0.07)); r.s.scale.set(w, w / 4, 1); }
+      }
     }
   }
 

@@ -10,11 +10,12 @@ import * as THREE from 'three';
  * 3. AUTOMATIC BRIDGES (2g): wherever a road crosses water (river / sea) a bridge deck is built: ramps (max grade) up to a level clear of the
  *    water, a flat deck over the water, railings, piers. The deck has Rapier colliders (BridgePhysics.ts), so cars and the player drive over it.
  *
- * The shapefile has no road name / number, only a class, so that is all the readout can show.
+ * The old BGD_roads file had no road name (class only); the OSM file (make_bd_roads_osm.py) has names, which the readout and the labels show.
  */
-export interface RoadLineFile { classes: string[]; lines: { c: number; m: number; p: number[] }[] }
+/** `names` (optional, OSM file): road names; per line `n` = index into names (-1 / missing = no name), `b` = 1 OSM bridge, `l` = lanes, `h` = OSM highway type index. */
+export interface RoadLineFile { classes: string[]; names?: string[]; lines: { c: number; m: number; p: number[]; n?: number; b?: number; l?: number; h?: number }[] }
 
-interface Seg { ax: number; az: number; bx: number; bz: number; len: number; c: number; li: number; d0: number; minX: number; maxX: number; minZ: number; maxZ: number }
+interface Seg { ax: number; az: number; bx: number; bz: number; len: number; c: number; n: number; li: number; d0: number; minX: number; maxX: number; minZ: number; maxZ: number }
 interface Line { c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
 
 /** Class colours of the centre lines: primary red, secondary yellow, other road white, trail grey. */
@@ -83,6 +84,8 @@ const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); r
 
 export class RoadLines {
   readonly classes: string[];
+  /** Road names (OSM file), index = line `n`. */
+  readonly names: string[];
   private segs: Seg[] = [];
   private lines: Line[] = [];
   private grid = new Map<number, number[]>();
@@ -93,6 +96,7 @@ export class RoadLines {
 
   constructor(f: RoadLineFile, private opt: RoadLineOptions) {
     this.classes = f.classes;
+    this.names = f.names ?? [];
     const S = opt.surface;
     this.reach = Math.max(...S.halfWidth) + S.shoulder;
     for (const l of f.lines) {
@@ -105,7 +109,7 @@ export class RoadLines {
         const nx = x + l.p[i], nz = z + l.p[i + 1];
         const len = Math.hypot(nx - x, nz - z);
         if (len > 0.01) {
-          const seg: Seg = { ax: x, az: z, bx: nx, bz: nz, len, c: l.c, li, d0: line.length, minX: Math.min(x, nx), maxX: Math.max(x, nx), minZ: Math.min(z, nz), maxZ: Math.max(z, nz) };
+          const seg: Seg = { ax: x, az: z, bx: nx, bz: nz, len, c: l.c, n: l.n ?? -1, li, d0: line.length, minX: Math.min(x, nx), maxX: Math.max(x, nx), minZ: Math.min(z, nz), maxZ: Math.max(z, nz) };
           const si = this.segs.length;
           this.segs.push(seg);
           this.addToGrid(si, seg);
@@ -139,9 +143,12 @@ export class RoadLines {
     return Math.hypot(x - (s.ax + (s.bx - s.ax) * t), z - (s.az + (s.bz - s.az) * t));
   }
 
-  /** Nearest centre line within `maxDist` m of (x, z): its class name and distance, or null. */
+  /** Real road name when the file has one, otherwise the class name. */
+  private nameOf(n: number, cls: number): string { return (n >= 0 ? this.names[n] : '') || (this.classes[cls] ?? 'Road'); }
+
+  /** Nearest centre line within `maxDist` m of (x, z): its name (or class name) and distance, or null. */
   nearest(x: number, z: number, maxDist = 25): { cls: number; name: string; dist: number } | null {
-    let best = maxDist, cls = -1;
+    let best = maxDist, cls = -1, nm = -1;
     const n = Math.ceil(maxDist / CELL);
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     for (let ix = cx - n; ix <= cx + n; ix++) for (let iz = cz - n; iz <= cz + n; iz++) {
@@ -151,10 +158,10 @@ export class RoadLines {
         const s = this.segs[si];
         if (x < s.minX - maxDist || x > s.maxX + maxDist || z < s.minZ - maxDist || z > s.maxZ + maxDist) continue;
         const d = this.distTo(s, x, z);
-        if (d < best - 1 || (d <= best + 1 && (cls < 0 || s.c < cls))) { best = Math.min(best, d); cls = s.c; } // at a junction the higher class wins (within 1 m)
+        if (d < best - 1 || (d <= best + 1 && (cls < 0 || s.c < cls))) { best = Math.min(best, d); cls = s.c; nm = s.n; } // at a junction the higher class wins (within 1 m)
       }
     }
-    return cls < 0 ? null : { cls, name: this.classes[cls] ?? 'Road', dist: best };
+    return cls < 0 ? null : { cls, name: this.nameOf(nm, cls), dist: best };
   }
 
   /** 0..1: 1 on the paved road, falling to 0 over the verge (`shoulder` m). Used by the ground shader, grass, trees and the surface kind under the wheels. */
@@ -192,18 +199,18 @@ export class RoadLines {
   /** Points for the name labels: one at the start of every line and then one every `spacing` m along it (at most `max` points; the longest lines first are NOT favoured: all lines get their start point). */
   labelPoints(spacing: number, max: number): { x: number; z: number; cls: number; name: string }[] {
     const out: { x: number; z: number; cls: number; name: string }[] = [];
-    let acc = Infinity, last = -1, lx = 0, lz = 0;
+    let acc = Infinity, last = -1, lastLi = -1, lx = 0, lz = 0;
     for (const s of this.segs) {
-      if (Math.abs(s.ax - lx) > 0.5 || Math.abs(s.az - lz) > 0.5 || s.c !== last) acc = Infinity; // a new line starts here
+      if (Math.abs(s.ax - lx) > 0.5 || Math.abs(s.az - lz) > 0.5 || s.c !== last || s.li !== lastLi) acc = Infinity; // a new line starts here
       let t = 0;
-      if (acc === Infinity) { out.push({ x: s.ax, z: s.az, cls: s.c, name: this.classes[s.c] ?? 'Road' }); acc = 0; }
+      if (acc === Infinity) { out.push({ x: s.ax, z: s.az, cls: s.c, name: this.nameOf(s.n, s.c) }); acc = 0; }
       acc += s.len;
       while (acc >= spacing) { // a label inside this segment
         t = Math.max(0, Math.min(s.len, s.len - (acc - spacing)));
-        out.push({ x: s.ax + (s.bx - s.ax) * (t / s.len), z: s.az + (s.bz - s.az) * (t / s.len), cls: s.c, name: this.classes[s.c] ?? 'Road' });
+        out.push({ x: s.ax + (s.bx - s.ax) * (t / s.len), z: s.az + (s.bz - s.az) * (t / s.len), cls: s.c, name: this.nameOf(s.n, s.c) });
         acc -= spacing;
       }
-      last = s.c; lx = s.bx; lz = s.bz;
+      last = s.c; lastLi = s.li; lx = s.bx; lz = s.bz;
     }
     if (out.length <= max) return out;
     const k = out.length / max; // too many: keep an even share

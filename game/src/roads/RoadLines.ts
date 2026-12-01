@@ -228,6 +228,11 @@ export class RoadLines {
     return out;
   }
 
+  /** Calls `fn` for every centre-line piece whose box touches the rectangle (class index + end points, game metres). Used by the minimap. */
+  forEachSegIn(x0: number, z0: number, x1: number, z1: number, fn: (cls: number, ax: number, az: number, bx: number, bz: number) => void): void {
+    for (const s of this.segsIn(x0, z0, x1, z1)) fn(s.c, s.ax, s.az, s.bx, s.bz);
+  }
+
   /** Ribbon geometry of the centre lines of one chunk (a piece belongs to the chunk that holds its start), or null when no line starts in it. `ox`, `oz` = chunk origin. */
   buildChunk(ox: number, oz: number, S: number, heightAt: (x: number, z: number) => number, extraLift = 0): THREE.BufferGeometry | null {
     const pos: number[] = [], col: number[] = [], idx: number[] = [];

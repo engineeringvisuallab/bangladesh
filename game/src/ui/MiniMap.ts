@@ -1,9 +1,10 @@
 import { Config } from '../core/Config';
 import { txt } from '../i18n';
+import { getBdRoadLines } from '../roads/RoadLines';
 
 /**
- * Flat minimap (top right, under the coordinate readout). No real map data: a plain background, a 500 m grid (so you SEE that you move),
- * the hand-written road list (Config.roads), a big red "N" at the top (north is always up) and an arrow = the direction the camera looks.
+ * Flat minimap (top right, under the coordinate readout): a plain background, a 500 m grid (so you SEE that you move),
+ * the REAL roads from the road shapefile (Primary red, Secondary yellow, Other white; trails are not drawn) + the hand-written test roads (only when on), a big red "N" at the top (north is always up) and an arrow = the direction the camera looks.
  * F4 shows / hides it. Redraws 15 times a second.
  */
 export class MiniMap {
@@ -56,7 +57,28 @@ export class MiniMap {
     for (let gx = Math.ceil((cx - half) / G) * G; gx <= cx + half; gx += G) { const p = MiniMap.toPx(gx, cz, cx, cz).px; c.moveTo(p, 0); c.lineTo(p, S); }
     for (let gz = Math.ceil((cz - half) / G) * G; gz <= cz + half; gz += G) { const p = MiniMap.toPx(cx, gz, cx, cz).py; c.moveTo(0, p); c.lineTo(S, p); }
     c.stroke();
-    // roads (hand-written test data)
+    // real roads (BGD_roads centre lines), dark casing first, then the coloured line on top
+    const rl = getBdRoadLines();
+    if (rl) {
+      const pad = 12, W = [3.2, 2.6, 2.2], COL = ['#ff5d52', '#ffd23c', '#f1f1f1'];
+      const segs: number[][] = [[], [], []];
+      rl.forEachSegIn(cx - half - pad, cz - half - pad, cx + half + pad, cz + half + pad, (cls, ax, az, bx, bz) => {
+        if (cls > 2) return;
+        const a = MiniMap.toPx(ax, az, cx, cz), b = MiniMap.toPx(bx, bz, cx, cz);
+        segs[cls].push(a.px, a.py, b.px, b.py);
+      });
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      for (const pass of [0, 1]) for (let cls = 2; cls >= 0; cls--) { // other first, primary last = on top
+        const a = segs[cls];
+        if (!a.length) continue;
+        c.strokeStyle = pass === 0 ? 'rgba(0,0,0,.65)' : COL[cls];
+        c.lineWidth = pass === 0 ? W[cls] + 2 : W[cls];
+        c.beginPath();
+        for (let i = 0; i < a.length; i += 4) { c.moveTo(a[i], a[i + 1]); c.lineTo(a[i + 2], a[i + 3]); }
+        c.stroke();
+      }
+    }
+    // roads (hand-written test data, off in the game)
     c.strokeStyle = '#2b2c30'; c.lineJoin = 'round'; c.lineCap = 'butt';
     for (const r of Config.roads.testRoads ? Config.roads.list : []) {
       c.lineWidth = Math.max(2, r.halfWidth * 2 * k);

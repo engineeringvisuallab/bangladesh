@@ -46,3 +46,8 @@
 3. Gach / ghas ager moto road theke dure thake (nearEdge).
 4. Bridge e deck + line thik ache kina. F12 Console error.
 Porer step: tomar OK, tarpor W2 (baki class) ba 07 (divided road er median, barrier, service road).
+
+## W1b (v0.37b) - shoulder jagged fix (user screenshot: Mawa + Dhaka-Tangail, "fix koro")
+Karon: prottek OSM line er gap alada, tai shoulder / carriageway line theke line e lafay (step step dhar).
+Fix (`make_road_widths.py`, `smooth_chains`): (1) duto divided line er majhe 100 m er choto undetected line thakle seta o divided; (2) jora lage thaka divided line gulo (jekhane thik duto line shesh hoy) ek chain, chain er **median gap** diye shob line e same shoulder / carriageway. Divided line 4 973 -> 5 112. selftest 12 / 12, `test:width` 30 / 30 (real records sane).
+Baki: jekhane OSM e duto carriageway 8 m er kache (kichu line, ~24 % divided line e shoulder 0, ~26 % e carriageway 7.3 m er choto) shekhane choto-i thakbe (data er gap). Chain er shesh / junction e ekhono jump hote pare (handoff 09).

@@ -90,9 +90,46 @@ def detect_divided(recs, dv):
             out[li] = float(np.median(gaps[m & matched]))
     return out
 
+def smooth_chains(recs, div, maxFill=100.0, pct=50):
+    """W1b: one gap (so one shoulder / carriageway) along a whole carriageway, no jumps between neighbouring OSM lines.
+    (1) a short undetected line (< maxFill m) between two divided lines is divided too; (2) connected divided lines (joined at a node where exactly two
+    highway lines end) share one gap = the `pct` percentile (median) of their gaps. Returns the new divided dict."""
+    def ends(r):
+        P = r[4]; return (round(P[0][0]), round(P[0][1])), (round(P[-1][0]), round(P[-1][1]))
+    def length(r):
+        P = r[4]; return float(np.hypot(*(P[1:] - P[:-1]).T).sum())
+    div = dict(div); E = [ends(r) for r in recs]; L = [length(r) for r in recs]
+    for _ in range(2):
+        node = collections.defaultdict(list)
+        for li, (a, b) in enumerate(E): node[a].append(li); node[b].append(li)
+        for li in range(len(recs)):
+            if li in div or L[li] >= maxFill: continue
+            nb = []
+            for n in E[li]:
+                o = [x for x in node[n] if x != li]
+                if len(o) == 1 and o[0] in div: nb.append(o[0])
+            if len(nb) == 2: div[li] = float(np.mean([div[nb[0]], div[nb[1]]]))
+    node = collections.defaultdict(list)
+    for li, (a, b) in enumerate(E):
+        if li in div: node[a].append(li); node[b].append(li)
+    par = {li: li for li in div}
+    def find(x):
+        while par[x] != x: par[x] = par[par[x]]; x = par[x]
+        return x
+    for n, ls in node.items():
+        if len(ls) == 2 and ls[0] != ls[1]: par[find(ls[0])] = find(ls[1])
+    groups = collections.defaultdict(list)
+    for li in div: groups[find(li)].append(li)
+    out = {}
+    for g in groups.values():
+        gap = float(np.percentile([div[li] for li in g], pct))
+        for li in g: out[li] = gap
+    return out
+
 def run(data):
     db = load_db(data); recs = read_lines(data, db['types'])
     div = detect_divided(recs, db['divided'])
+    n0 = len(div); div = smooth_chains(recs, div); print('divided lines %d -> %d after chain smoothing' % (n0, len(div)))
     tiles = collections.defaultdict(list); U = db['unit']
     stat = collections.Counter(); km = collections.defaultdict(float); lanes_km = collections.defaultdict(float)
     for li, (key, k, hw, lt, P) in enumerate(recs):
@@ -137,6 +174,13 @@ def selftest():
     chk('pair detected', 0 in d and 1 in d and abs(d[0] - 10) < 1e-6)
     chk('lone line single', 2 not in d)
     chk('crossing line not divided', 3 not in d)
+    # chain smoothing: three connected pieces of one carriageway (gaps 10, 14, 10) + a 40 m undetected piece in between
+    A = ('0_0', 0, 'trunk', 0, np.array([[0, 0], [100, 0]], float)); B = ('0_0', 1, 'trunk', 0, np.array([[100, 0], [140, 0]], float)); C = ('0_0', 2, 'trunk', 0, np.array([[140, 0], [300, 0]], float))
+    D = ('0_0', 3, 'trunk', 0, np.array([[0, 600], [300, 600]], float))
+    sm = smooth_chains([A, B, C, D], {0: 10.0, 2: 14.0})
+    chk('short gap line filled', 1 in sm)
+    chk('one gap along the chain', len({round(sm[i], 6) for i in (0, 1, 2)}) == 1 and sm[0] <= 14.0)
+    chk('unrelated line stays single', 3 not in sm)
     print('selftest %d / %d OK' % (ok, ok + bad)); sys.exit(1 if bad else 0)
 
 if __name__ == '__main__':

@@ -86,8 +86,8 @@ export class BridgePhysics {
     for (let j = j0; j < j1; j++) {
       const a = br.pts[j], b = br.pts[j + 1];
       box(a.x, a.y, a.z, b.x, b.y, b.z, -hw, hw, -T, 0);
-      box(a.x, a.y, a.z, b.x, b.y, b.z, hw - railW, hw, 0, rail);
-      box(a.x, a.y, a.z, b.x, b.y, b.z, -hw, -hw + railW, 0, rail);
+      if (!br.openR?.[j]) box(a.x, a.y, a.z, b.x, b.y, b.z, hw - railW, hw, 0, rail); // RC-3b: no parapet collider at a junction opening
+      if (!br.openL?.[j]) box(a.x, a.y, a.z, b.x, b.y, b.z, -hw, -hw + railW, 0, rail);
     }
     const body = this.physics.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(o.x - this.origin.origin.x, o.y, o.z - this.origin.origin.z));
     this.physics.world.createCollider(R.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx)).setFriction(1), body);

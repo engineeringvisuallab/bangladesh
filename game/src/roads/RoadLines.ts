@@ -107,6 +107,8 @@ export interface ElevatedOptions {
   segPts: number;
   /** Concrete parapet (New Jersey barrier) height / width (m) instead of the water bridge railing. */
   rail: number; railW: number;
+  /** Junction openings (`openJunctions`): parapet left out where it stands on another deck with its top within `junctionDy` m, `junctionIn` m inside that deck's edge. */
+  junctionDy: number; junctionIn: number;
   /** Where the deck is less than `fillBelow` m over the natural ground (the two end ramps) the ground is built up as an embankment, crown `bedDrop` m under the deck top. */
   fillBelow: number; bedDrop: number;
   /** Column section (across, along the road), crosshead depth and along-road length (m). */
@@ -123,6 +125,8 @@ export interface Bridge {
   minX: number; maxX: number; minZ: number; maxZ: number;
   /** RC-3b elevated deck (not a water crossing): own slab thickness / parapet height / parapet width (m) instead of the water-bridge values; its piers are in `RoadLines.piers`. */
   elev?: boolean; thick?: number; rail?: number; railW?: number;
+  /** RC-3b junction: per piece segment j (pts j..j+1), 1 = no parapet on the right (+hw) / left (-hw) side, because that side lies on another deck at the same level (ramp nose, branch, same-level junction). */
+  openR?: Uint8Array; openL?: Uint8Array;
 }
 
 /** What the roads need to know about the terrain (set once by the WorldManager). */
@@ -151,6 +155,8 @@ export class RoadLines {
   private elevLines = new Map<string, Set<number>>();
   /** Elevated decks + piers built (debug / tests). */
   elevatedBuilt = 0;
+  /** RC-3b: parapet segments left out at deck junctions (count, both sides). */
+  junctionOpenings = 0;
   private readonly reach: number;
 
   /** Traffic (AI cars) gets every road line as its tile arrives; lines that are already loaded are replayed when the sink is set. */
@@ -230,8 +236,59 @@ export class RoadLines {
       }
     }
     for (const p of F.piers) this.piers.push({ x: p[0], z: p[1], yaw: p[2], soffit: p[3], len: p[4], median: p[5] === 1 });
+    this.openJunctions(O.junctionDy, O.junctionIn);
     this.elevatedBuilt = this.bridges.length;
     this.version++;
+  }
+
+  /**
+   * RC-3b JUNCTION OPENINGS: a parapet piece is left out where it stands ON another elevated deck at the same level (|deck top difference| < `dy` m and the parapet
+   * is at least `inside` m inside that deck's edge): the ramp nose, a branch that starts on a deck, a same-level junction in the air. Then a car can drive from one deck
+   * onto the other. Where two decks only pass each other at different heights nothing is opened. Deck pieces of one carriageway never open against themselves.
+   */
+  openJunctions(dy: number, inside: number): void {
+    const decks = this.bridges.filter((b) => b.elev);
+    const C = 32, grid = new Map<string, { b: number; j: number }[]>(), key = (x: number, z: number): string => `${Math.floor(x / C)},${Math.floor(z / C)}`;
+    const owner = new Map<Bridge, number>(); // pieces of one deck are consecutive and share their end points: give them one id
+    let id = -1;
+    decks.forEach((b, k) => { const prev = decks[k - 1]; const pe = prev?.pts[prev.pts.length - 1]; if (!prev || !pe || Math.hypot(pe.x - b.pts[0].x, pe.z - b.pts[0].z) > 0.01 || Math.abs(pe.y - b.pts[0].y) > 0.06) id++; owner.set(b, id); });
+    decks.forEach((b, bi) => {
+      for (let j = 0; j + 1 < b.pts.length; j++) {
+        const a = b.pts[j], c = b.pts[j + 1], seen = new Set<string>();
+        for (let t = 0; t <= 1; t += 0.25) { const k = key(a.x + (c.x - a.x) * t, a.z + (c.z - a.z) * t); if (seen.has(k)) continue; seen.add(k); let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push({ b: bi, j }); }
+      }
+    });
+    /** Is the point (x, z) at height y on some other deck (inside its edge by `inside`, top within `dy`)? */
+    const onOther = (self: number, x: number, z: number, y: number): boolean => {
+      const l = grid.get(key(x, z));
+      if (!l) return false;
+      for (const { b, j } of l) {
+        const o = decks[b];
+        if (owner.get(o) === self) continue;
+        const a = o.pts[j], c = o.pts[j + 1], vx = c.x - a.x, vz = c.z - a.z, L2 = vx * vx + vz * vz || 1;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / L2));
+        const d = Math.hypot(x - a.x - vx * t, z - a.z - vz * t);
+        if (d < o.hw - inside && Math.abs(a.y + (c.y - a.y) * t - y) < dy) return true;
+      }
+      return false;
+    };
+    let opened = 0;
+    for (const b of decks) {
+      const self = owner.get(b)!, n = b.pts.length - 1, rail = b.railW ?? 0.45, off = b.hw - rail / 2;
+      const oR = new Uint8Array(n), oL = new Uint8Array(n);
+      let any = false;
+      for (let j = 0; j < n; j++) {
+        const a = b.pts[j], c = b.pts[j + 1], len = Math.hypot(c.x - a.x, c.z - a.z) || 1, rx = (c.z - a.z) / len, rz = -(c.x - a.x) / len;
+        for (const t of [0, 0.5, 1]) { // a segment opens when its start, middle or end parapet point is on the other deck
+          const x = a.x + (c.x - a.x) * t, z = a.z + (c.z - a.z) * t, y = a.y + (c.y - a.y) * t;
+          if (!oR[j] && onOther(self, x + rx * off, z + rz * off, y)) oR[j] = 1;
+          if (!oL[j] && onOther(self, x - rx * off, z - rz * off, y)) oL[j] = 1;
+        }
+        if (oR[j] || oL[j]) { any = true; opened += oR[j] + oL[j]; }
+      }
+      if (any) { b.openR = oR; b.openL = oL; }
+    }
+    this.junctionOpenings = opened;
   }
 
   /** Adds the lines of one file / tile; with `prof` (the profile tile) the lines also go to the road bed. Names are merged into the shared list. */
@@ -749,8 +806,8 @@ export class RoadLines {
         if (a.x < ox || a.x >= ox + S || a.z < oz || a.z >= oz + S) continue; // the chunk that holds the piece start draws it
         const plen = Math.hypot(b.x - a.x, b.z - a.z);
         box(a.x, a.z, b.x, b.z, -hw, hw, a.y - T, a.y, b.y - T, b.y, SF.concrete, SF.asphalt); // deck slab, asphalt on top
-        box(a.x, a.z, b.x, b.z, hw - railW, hw, a.y, a.y + rail, b.y, b.y + rail, SF.concrete, SF.concrete); // railings (elevated deck: concrete parapet)
-        box(a.x, a.z, b.x, b.z, -hw, -hw + railW, a.y, a.y + rail, b.y, b.y + rail, SF.concrete, SF.concrete);
+        if (!br.openR?.[j]) box(a.x, a.z, b.x, b.z, hw - railW, hw, a.y, a.y + rail, b.y, b.y + rail, SF.concrete, SF.concrete); // railings (elevated deck: concrete parapet; left out at a junction opening)
+        if (!br.openL?.[j]) box(a.x, a.z, b.x, b.z, -hw, -hw + railW, a.y, a.y + rail, b.y, b.y + rail, SF.concrete, SF.concrete);
         if (br.cw > 0 || hw >= SF.linesFrom) {
           const edge = br.cw > 0 ? br.cw / 2 - 0.2 : hw - 0.9; // W1: edge lines on the carriageway edge, no centre line between the carriageways of a divided road
           if (!br.div) lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, 0, 0.14, SF.lineCentre);

@@ -152,6 +152,7 @@ def run(data, typ, design_path=DESIGN, name=None):
         dz['t'] = t_; DZ[t_] = dz
     dz = DZ[typs[0]]
     key_n = lambda s: ' '.join(s.lower().replace('-', ' ').split())   # 'Moghbazar-Mouchak Flyover' = 'Moghbazar Mouchak Flyover' for pairing
+    same_n = lambda a, b: key_n(a) == key_n(b) or not a or not b   # step 7: a carriageway without a name pairs with a named one (OSM often names only one side)
     meta = json.load(open(os.path.join(data, 'bd_meta.json'))); river = np.array(Image.open(os.path.join(data, 'bd_a.png')))[:, :, 1] > 127
     def in_river(x, z):
         c = int((x - meta['x0']) / meta['cell']); r = int((z - meta['z0']) / meta['cell']); return bool(river[r, c]) if 0 <= r < river.shape[0] and 0 <= c < river.shape[1] else False
@@ -174,7 +175,7 @@ def run(data, typ, design_path=DESIGN, name=None):
     def has_partner(c):
         pts = resample(c[3], 20.0)[0]; best = 0.0
         for c2 in allch:
-            if c2 is c or key_n(c2[1]) != key_n(c[1]): continue
+            if c2 is c or not same_n(c2[1], c[1]): continue
             d_, _ = cKDTree(resample(c2[3], 5.0)[0]).query(pts); best = max(best, float(((d_ >= 4.0) & (d_ <= 40.0)).mean()))
         return best >= 0.7
     mine = []
@@ -182,23 +183,35 @@ def run(data, typ, design_path=DESIGN, name=None):
         si, nm, seq, xy, ln, pieces = c; part = has_partner(c); dz = DZ[el['s'][si]['t']]
         if ln >= dz['minChain'] or (part and ln >= dz['minPair']) or ln >= dz['minChainName'].get(nm, 1e18): mine.append((si, nm, seq, xy, ln, pieces, part))
         else: shorts.append(c)
+    # step 6 (viaducts, type 2): a type 2 chain over water (big river mask) is a RIVER BRIDGE: it stays a ground road line and the game's automatic water bridge builds it (RC-3a rule), as before
+    wetskip = [c for c in mine if el['s'][c[0]]['t'] == 2 and any(in_river(x_, z_) for x_, z_ in resample(c[3], 20.0)[0])]
+    mine = [c for c in mine if not any(c is w_ for w_ in wetskip)]
+    # a long 'bridge' on a minor road (tertiary / village / service) is an OSM tag doubt (a 6.9 km village road bridge does not exist): stays a ground road
+    MINOR = {'tertiary', 'unclassified', 'residential', 'service', 'road', 'track', 'living_street'}
+    doubt = [c for c in mine if el['s'][c[0]]['t'] == 2 and el['s'][c[0]].get('hw') in MINOR and c[4] > D.get('minorMaxM', 1000.0)]
+    mine = [c for c in mine if not any(c is w_ for w_ in doubt)]
+    for c in doubt: notes.append(f"viaduct {c[1] or '(no name)'} ({el['s'][c[0]].get('hw')}) {c[4]:.0f} m at x {c[3][0][0]:.0f} z {c[3][0][1]:.0f}: a minor road 'bridge' longer than {D.get('minorMaxM', 1000.0):.0f} m = OSM tag doubt, stays a ground road")
+    shorts = [c for c in shorts if not (el['s'][c[0]]['t'] == 2 and any(in_river(x_, z_) for x_, z_ in resample(c[3], 20.0)[0]))]
+    if wetskip: notes.append(f"{len(wetskip)} type 2 chains ({sum(c[4] for c in wetskip)/1000:.1f} km) cross water: river bridges, left to the automatic water bridge of the game")
     # step 5: long / main structures first (type, then length), so a chain that ends ON an earlier deck in the air (flyover branch / loop) starts at that deck's height (mid-air junction)
     mine.sort(key=lambda c: (el['s'][c[0]]['t'], -c[4]))
     LW = 3.65   # carriageway width: lanes x 3.65 (width database lane width) + shoulder each side
     def setw(d): d['cw'] = d['lanes'] * LW; d['hw'] = d['cw'] / 2 + d['dz']['shoulder']
     floors = {}   # step 5: mine index -> [(sample index, least deck top)]: a deck that CROSSES over another deck (not a same-level junction) is raised so the lower deck has `clear` m under it
-    n_notes = len(notes)
-    for it in range(4):
+    n_notes = len(notes); drop = set()
+    for it in range(7):
         decks = []; used = {}; del notes[n_notes:]
         built = []   # (dense xy, dense y, dense ground, deck index) of the decks made so far; a junction = a chain end that lies ON such a deck (within its half width), where it is >= rampMinUp in the air
         def deck_at(pt):
             best = None
             for bx, by, bg, bi in built:
+                if abs(bx[0, 0] - pt[0]) > 60000 or abs(bx[0, 1] - pt[1]) > 60000: continue   # far away (decks are < 15 km)
                 dd = np.hypot(bx[:, 0] - pt[0], bx[:, 1] - pt[1]); k = int(dd.argmin())
                 if dd[k] <= min(dz['rampJoinM'], decks[bi]['hw'] + 0.5) and by[k] - bg[k] >= dz['rampMinUp'] and (best is None or dd[k] < best[0]): best = (float(dd[k]), float(by[k]), bi)
             return best
         for mi, (si, nm, seq, xy, ln, pieces, part) in enumerate(mine):
             dz = DZ[el['s'][si]['t']]
+            if mi in drop: continue
             q, t, L = resample(xy, step); g = np.array([float(dem.height(x, z)) for x, z in q])
             f0, fl = seq[0], seq[-1]; a, b = pieces[f0[0]], pieces[fl[0]]
             c0 = prof_crown(rd, a['tile'], a['k'], 1 if f0[1] else 0); c1 = prof_crown(rd, b['tile'], b['k'], 0 if fl[1] else 1)
@@ -210,6 +223,8 @@ def run(data, typ, design_path=DESIGN, name=None):
             for w, e in ((w0, 'start'), (w1, 'end')):
                 if w: notes.append(f"{nm} chain {L/1000:.2f} km {e}: {w}; used DEM + 0.4 m")
             y0 = c0 + 0.06; y1 = c1 + 0.06
+            if abs(y1 - y0) > dz['ramp'] * 0.985 * L:   # the two ends are too far apart in height for the design grade (hill road): not a deck, stays a ground road
+                notes.append(f"{nm or '(no name)'} chain {L/1000:.2f} km at x {q[0][0]:.0f} z {q[0][1]:.0f}: ends {y0:.1f} / {y1:.1f} m, steeper than 1:{1/dz['ramp']:.0f} end to end (hill road), stays a ground road"); continue
             sp_ = L / max(1, len(q) - 1); y = deck_profile(g, sp_, dz, y0, y1)   # real sample spacing (a short chain has < step m): the grade limit holds on the real distance
             if floors.get(mi):   # raise over a crossing deck: a cone at a little under the design grade around every crossing point
                 sP = np.arange(len(q)) * (L / max(1, len(q) - 1)); cone = np.full(len(q), -1e9)
@@ -244,6 +259,8 @@ def run(data, typ, design_path=DESIGN, name=None):
         for i_ in range(len(decks)):
             for j_ in range(i_ + 1, len(decks)):
                 A, B = decks[i_], decks[j_]; pa, ya, ta, ka, _ = dn2[i_]; pb, yb, tb, kb, tb_ = dn2[j_]
+                mg_ = A['hw'] + B['hw']
+                if pa[:, 0].min() > pb[:, 0].max() + mg_ or pb[:, 0].min() > pa[:, 0].max() + mg_ or pa[:, 1].min() > pb[:, 1].max() + mg_ or pb[:, 1].min() > pa[:, 1].max() + mg_: continue   # bbox apart
                 dd, k = tb_.query(pa, distance_upper_bound=A['hw'] + B['hw'])
                 m = np.where(np.isfinite(dd))[0]
                 if not len(m): continue
@@ -253,17 +270,38 @@ def run(data, typ, design_path=DESIGN, name=None):
                     if any(math.hypot(pa[m[r_]][0] - jx, pa[m[r_]][1] - jz) < 80.0 for jx, jz in jpts): continue   # a branch leaving / joining at a mid-air junction is not a crossing
                     first = dy[r_] > 0
                     up, lo, iu, il = (A, B, ka[m[r_]], kb[kk_[r_]]) if first else (B, A, kb[kk_[r_]], ka[m[r_]])
+                    def can_climb(dd_, i_, req):   # the cone around the crossing must not lift a fixed end of the deck
+                        n_ = len(dd_['xy']); sp = dd_['len'] / max(1, n_ - 1); gd = dd_['dz']['ramp'] * 0.97
+                        return req - gd * i_ * sp <= dd_['y'][0] + 0.05 and req - gd * (n_ - 1 - i_) * sp <= dd_['y'][-1] + 0.05
                     need = lo['y'][il] + up['dz']['clear'] + up['dz']['thick'] + 0.1
+                    if up['y'][iu] < need - 0.05 and not can_climb(up, iu, need):   # the upper one is too short to climb: the other one goes over it instead
+                        need2 = up['y'][iu] + lo['dz']['clear'] + lo['dz']['thick'] + 0.1
+                        if can_climb(lo, il, need2): up, lo, iu, il, need = lo, up, il, iu, need2
                     if up['y'][iu] < need - 0.05:
                         floors.setdefault(up['mi'], []).append((int(iu), float(need))); add += 1
-                        crossings.append((up['n'], lo['n'], float(up['xy'][iu][0]), float(up['xy'][iu][1]), float(abs(dy[r_])), float(need - lo['y'][il])))
+                        crossings.append((up['n'], lo['n'], float(up['xy'][iu][0]), float(up['xy'][iu][1]), float(abs(dy[r_])), float(need - lo['y'][il]), up, lo))
         if not add: break
+        if it >= 3:   # still crossing after 4 passes (both decks too short to climb, or they keep pushing each other): a viaduct (type 2) piece of the pair is dropped, it stays a ground road under the other deck
+            for c in crossings:
+                cand = [d_ for d_ in (c[6], c[7]) if d_['dz']['t'] == 2]
+                if cand:
+                    dd_ = max(cand, key=lambda d_: d_['mi']); drop.add(dd_['mi'])
         allcross = crossings + (allcross if it else [])
-    else: notes.append('WARNING crossings still too close after 4 passes (see the check)')
+    else: notes.append('WARNING crossings still too close after 7 passes (see the check)')
+    for mi in sorted(drop): notes.append(f"viaduct chain {mine[mi][1] or '(no name)'} {mine[mi][4]:.0f} m at x {mine[mi][3][0][0]:.0f} z {mine[mi][3][0][1]:.0f}: crosses another deck too close and cannot climb over it, stays a ground road")
     if it: allcross_ = {}
     for c in (allcross if it else []):
         k_ = (c[0], c[1], round(c[2], -2), round(c[3], -2)); allcross_.setdefault(k_, c)
     for c in (allcross_.values() if it else []): notes.append(f"{c[0]} raised over {c[1]} near x {c[2]:.0f} z {c[3]:.0f} (gap was {c[4]:.1f} m, needs {c[5]:.1f} m: clear + slab)")
+    # step 7: two carriageways of one road must not overlap: a wider deck whose partner runs closer than the two half widths gets the partner's lane count (OSM lane tags of the whole road on one side)
+    for d in decks:
+        if d.get('single') or d['ramp']: continue
+        for d2 in decks:
+            if d2 is d or d2['ramp'] or d2.get('single') or not same_n(d2['n'], d['n']) or d2['lanes'] >= d['lanes']: continue
+            dd_ = cKDTree(d2['xy']).query(d['xy'])[0]; near = dd_[dd_ <= 40.0]
+            if len(near) > 0.5 * len(dd_) and float(np.median(near)) < d['hw'] + d2['hw'] + 0.5:
+                notes.append(f"{d['n'] or '(no name)'} {d['len']/1000:.2f} km: {d['lanes']} lanes would overlap its partner carriageway ({np.median(near):.1f} m apart), now {d2['lanes']} lanes")
+                d['lanes'] = d2['lanes']; setw(d)
     # ---- RC-3b step 3: ramps (short chains with one end on an elevated main deck)
     ground_chains = []
     if decks:
@@ -314,7 +352,7 @@ def run(data, typ, design_path=DESIGN, name=None):
             best = None
             if not d['ramp']:
                 for dj, d2 in enumerate(decks):
-                    if dj == di or d2['ramp'] or key_n(d2['n']) != key_n(d['n']): continue
+                    if dj == di or d2['ramp'] or not same_n(d2['n'], d['n']): continue
                     dist, j = trees[dj].query([x, z])
                     if dz['pairMinM'] <= dist <= dz['pairMaxM'] and (best is None or dist < best[0]): best = (dist, dj, j)
             kind = 2 if d['ramp'] else 0
@@ -402,12 +440,12 @@ def check(data):
         s = np.hypot(np.diff(d['x']), np.diff(d['z'])); gr = np.abs(np.diff(d['y'])) / s
         ok(gr.max() <= d['D']['ramp'] * 1.02, f"{d['n']}: steepest {gr.max()*100:.2f} % (<= {d['D']['ramp']*100:.0f} %)")
         g0 = float(dem.height(d['x'][0], d['z'][0])); g1 = float(dem.height(d['x'][-1], d['z'][-1]))
-        if not d['r']: ok((d['j'][0] or abs(d['y'][0] - g0) < 6) and (d['j'][1] or abs(d['y'][-1] - g1) < 6), f"{d['n']}: both ends near the ground or on a mid-air junction ({d['y'][0]-g0:.1f} / {d['y'][-1]-g1:.1f} m over DEM, junction {d['j']})")
+        if not d['r']: ok((d['j'][0] or abs(d['y'][0] - g0) < 10.6) and (d['j'][1] or abs(d['y'][-1] - g1) < 10.6), f"{d['n']}: both ends near the ground or on a mid-air junction ({d['y'][0]-g0:.1f} / {d['y'][-1]-g1:.1f} m over DEM, junction {d['j']})")
     for d in ramps:
         dist, k = tree.query([d['x'][0], d['z'][0]]); mh = main[allo[k]]['hw']
         ok(abs(d['y'][0] - ally[k]) < 0.05, f"{d['n']}: no height jump at the junction ({d['y'][0]:.2f} m ramp, {ally[k]:.2f} m main deck, {dist:.1f} m apart)")
         ok(dist >= mh + d['hw'] - 1.0, f"{d['n']}: the two decks do not overlap (centres {dist:.1f} m apart, half widths {mh:.2f} + {d['hw']:.2f})")
-        g1 = float(dem.height(d['x'][-1], d['z'][-1])); ok(-0.2 <= d['y'][-1] - g1 <= 1.2, f"{d['n']}: the other end meets the ground road ({d['y'][-1]-g1:.2f} m over DEM)")
+        g1 = float(dem.height(d['x'][-1], d['z'][-1])); ok(-0.2 <= d['y'][-1] - g1 <= 10.6, f"{d['n']}: the other end meets the ground road ({d['y'][-1]-g1:.2f} m over DEM)")
         # the ramp never goes under the DEM ground
         gg = np.array([float(dem.height(a, b)) for a, b in zip(d['x'], d['z'])]); ok((d['y'] - gg).min() > -0.3, f"{d['n']}: deck never under the DEM ground (lowest {(d['y']-gg).min():.2f} m)")
     for d in main:

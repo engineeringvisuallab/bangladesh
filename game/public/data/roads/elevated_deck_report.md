@@ -1,18 +1,18 @@
-# RC-3b elevated deck report (types 0 = expressway, 1 = flyover, ESTIMATES e:1)
+# RC-3b elevated deck report (types 0 = expressway, 1 = flyover, 2 = viaduct, ESTIMATES e:1)
 
 - Dhaka Elevated Expressway chain 11.91 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 7.6..26.5 m, ground 6.7..13.1 m, max height over DEM ground 14.3 m, river 0 %
-- Dhaka Elevated Expressway chain 9.97 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 7.7..25.7 m, ground 6.8..13.1 m, max height over DEM ground 14.3 m, river 0 %
+- Dhaka Elevated Expressway chain 9.97 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 7.7..25.7 m, ground 6.8..13.1 m, max height over DEM ground 14.6 m, river 0 %
 - Mawa-Bhanga Expressway chain 7.76 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 6.8..15.8 m, ground 1.0..6.9 m, max height over DEM ground 9.2 m, river 26 %, least gap under the deck over the river 7.4 m
 - Mawa-Bhanga Expressway chain 7.73 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 6.4..15.8 m, ground 1.0..6.9 m, max height over DEM ground 9.2 m, river 26 %, least gap under the deck over the river 7.4 m
-- Bahaddarhat Elevatedway chain 3.70 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 8.8..30.1 m, ground 8.2..24.2 m, max height over DEM ground 9.8 m, river 0 %
-- Bahaddarhat Elevatedway chain 3.62 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 8.8..30.1 m, ground 8.4..24.2 m, max height over DEM ground 9.8 m, river 0 %
+- Bahaddarhat Elevatedway chain 3.70 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 8.8..30.1 m, ground 8.2..24.2 m, max height over DEM ground 14.6 m, river 0 %
+- Bahaddarhat Elevatedway chain 3.62 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 8.8..30.1 m, ground 8.4..24.2 m, max height over DEM ground 14.6 m, river 0 %
 - Dhaka-Mawa Expressway chain 1.82 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 7.9..17.3 m, ground 2.6..8.3 m, max height over DEM ground 10.3 m, river 7 %, least gap under the deck over the river 7.1 m
 - Dhaka-Mawa Expressway chain 1.82 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 7.9..17.3 m, ground 2.6..8.3 m, max height over DEM ground 10.3 m, river 8 %, least gap under the deck over the river 7.0 m
 - Bahaddarhat Elevatedway chain 1.40 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 5.5..16.0 m, ground 5.0..7.6 m, max height over DEM ground 9.0 m, river 0 %
 - Bahaddarhat Elevatedway chain 1.39 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 5.5..15.9 m, ground 5.0..7.6 m, max height over DEM ground 9.0 m, river 0 %
 - Dewanhat Elevatedway chain 1.06 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 12.8..24.4 m, ground 12.5..16.5 m, max height over DEM ground 9.6 m, river 0 %, single two-way line
 - Mayor Mohammad Hanif Flyover chain 4.33 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..19.8 m, ground 8.5..12.9 m, max height over DEM ground 8.5 m, river 0 %
-- Mayor Mohammad Hanif Flyover chain 3.13 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..19.2 m, ground 8.5..12.3 m, max height over DEM ground 7.9 m, river 0 %
+- Mayor Mohammad Hanif Flyover chain 3.13 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..19.2 m, ground 8.5..12.3 m, max height over DEM ground 8.3 m, river 0 %
 - Moghbazar-Mouchak Flyover chain 2.26 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.9..19.7 m, ground 11.5..12.8 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
 - Konabari Flyover chain 2.15 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.4..19.3 m, ground 7.4..12.5 m, max height over DEM ground 7.4 m, river 0 %
 - Konabari Flyover chain 2.15 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.5..19.4 m, ground 7.5..12.5 m, max height over DEM ground 7.4 m, river 0 %
@@ -57,7 +57,7 @@
 - Mayor Mohammad Hanif Flyover chain 0.38 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.3..16.8 m, ground 9.8..10.1 m, max height over DEM ground 6.9 m, river 0 %
 - Banasree-Hatirjheel U Loop chain 0.36 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.2..14.6 m, ground 7.6..8.8 m, max height over DEM ground 6.0 m, river 0 %, single two-way line
 - Dewanhat Overpass chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 14.1..21.5 m, ground 13.4..16.7 m, max height over DEM ground 7.5 m, river 0 %
-- Dewanhat Overpass chain 0.35 km, lanes 4, hw 7.90 m, max grade 3.94 % (limit 4.0 %), deck 13.8..19.9 m, ground 13.3..16.7 m, max height over DEM ground 6.2 m, river 0 %
+- Dewanhat Overpass chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 13.8..19.9 m, ground 13.3..16.7 m, max height over DEM ground 6.2 m, river 0 %
 - Khilgaon Flyover Loop chain 0.34 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.9..18.3 m, ground 11.1..11.4 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
 - Kalshi Flyover chain 0.32 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..15.4 m, ground 7.7..8.5 m, max height over DEM ground 7.7 m, river 0 %
 - Moghbazar-Mouchak Flyover chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.7..19.1 m, ground 12.0..12.2 m, max height over DEM ground 7.0 m, river 0 %
@@ -66,22 +66,270 @@
 - Shahid Ahsan Ullah Master Flyover chain 0.19 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.6..12.7 m, ground 9.1..9.2 m, max height over DEM ground 3.5 m, river 0 %, single two-way line
 - Kuril Flyover chain 0.19 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 7.9..11.1 m, ground 7.5..7.6 m, max height over DEM ground 3.6 m, river 0 %, single two-way line
 - Shahid Tajuddin Ahmad Avenue Flyover chain 0.16 km, lanes 2, hw 4.25 m, max grade 0.98 % (limit 4.0 %), deck 19.3..19.4 m, ground 12.3..12.4 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+- siddie mey'r mhiuddin caudhurii phlaaiobhaar chain 14.34 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.1..39.7 m, ground 2.9..33.0 m, max height over DEM ground 13.0 m, river 0 %
+-  chain 13.79 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.1..39.7 m, ground 2.9..33.0 m, max height over DEM ground 9.6 m, river 0 %
+- Dhaka - Demra Highway chain 5.27 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.7..13.7 m, ground 4.5..7.1 m, max height over DEM ground 6.9 m, river 0 %
+- Dhaka - Demra Highway chain 5.27 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.6..13.6 m, ground 4.5..7.1 m, max height over DEM ground 6.9 m, river 0 %
+- BRT Line 3 chain 2.06 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..16.0 m, ground 8.1..9.4 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 1.32 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.7..21.8 m, ground 11.9..16.3 m, max height over DEM ground 8.1 m, river 0 %
+-  chain 1.25 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.7..20.3 m, ground 11.8..15.0 m, max height over DEM ground 7.4 m, river 0 %
+- bndr sNyog srrk chain 1.16 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.7..12.1 m, ground 4.2..5.4 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+- Dhaka-Mymensingh chain 1.15 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.8..24.1 m, ground 16.8..17.4 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Dhaka-Mymensingh Highway chain 1.14 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.8..24.1 m, ground 16.8..17.5 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Dhaka-Chattogram Highway chain 1.09 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.0..14.2 m, ground 6.5..7.5 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka-Chattogram Highway chain 1.09 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.0..14.2 m, ground 6.5..7.5 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka-Chattogram Highway chain 1.09 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.0..14.2 m, ground 6.5..7.5 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka-Chattogram Highway chain 1.09 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.0..14.2 m, ground 6.5..7.5 m, max height over DEM ground 6.8 m, river 0 %
+- Bogra City Bypass chain 0.97 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.8..26.4 m, ground 19.3..19.7 m, max height over DEM ground 6.8 m, river 0 %
+- Gabkhan Bridge chain 0.97 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.4..11.0 m, ground 3.1..4.4 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Bogra City Bypass chain 0.97 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.8..26.4 m, ground 19.3..19.7 m, max height over DEM ground 6.8 m, river 0 %
+-  chain 0.95 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.7..11.8 m, ground 3.7..5.2 m, max height over DEM ground 7.3 m, river 0 %, single two-way line
+- Karnaphuli Tunnel Road chain 0.92 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.4..11.4 m, ground 4.3..4.8 m, max height over DEM ground 6.8 m, river 0 %
+- Karnaphuli Tunnel Road chain 0.92 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.4..11.5 m, ground 4.3..4.8 m, max height over DEM ground 6.8 m, river 0 %
+- BRT Line 3 chain 0.89 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..16.5 m, ground 9.4..9.8 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- naaojodd' phlaaiobhaar chain 0.89 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.3..16.9 m, ground 6.7..10.3 m, max height over DEM ground 7.1 m, river 0 %
+- naaojodd' phlaaiobhaar chain 0.89 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.8..16.9 m, ground 6.7..10.2 m, max height over DEM ground 7.1 m, river 0 %
+- Narua to Talukpara chain 0.83 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.4..14.7 m, ground 7.3..8.1 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.83 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.4..12.3 m, ground 3.8..5.9 m, max height over DEM ground 6.9 m, river 0 %
+-  chain 0.83 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.4..12.3 m, ground 3.8..5.9 m, max height over DEM ground 6.9 m, river 0 %
+- Dhaka-Chattogram Highway chain 0.81 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 10.7..13.6 m, ground 6.4..6.9 m, max height over DEM ground 6.8 m, river 0 %
+-  chain 0.81 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.4..26.5 m, ground 19.0..20.0 m, max height over DEM ground 6.8 m, river 0 %
+-  chain 0.81 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.3..26.4 m, ground 18.9..19.9 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka-Chattogram Highway chain 0.79 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 10.7..13.6 m, ground 6.4..6.9 m, max height over DEM ground 6.8 m, river 0 %
+- Kalibarirmor, T A Road chain 0.78 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.2..16.0 m, ground 8.7..9.4 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Colonia Rd chain 0.78 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.3..11.8 m, ground 3.7..5.2 m, max height over DEM ground 7.3 m, river 0 %, single two-way line
+- Dhaka-Chattogram Highway chain 0.77 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.1..14.8 m, ground 7.7..8.1 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka-Chattogram Highway chain 0.77 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.1..14.8 m, ground 7.7..8.1 m, max height over DEM ground 6.8 m, river 0 %
+- ddhaakaa - jaamaalpur mhaasdd'k chain 0.77 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.4..26.4 m, ground 18.9..19.8 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Balunodi Bridge chain 0.76 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 3.9..9.9 m, ground 2.8..3.5 m, max height over DEM ground 6.9 m, river 0 %
+-  chain 0.76 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 3.9..9.9 m, ground 2.8..3.5 m, max height over DEM ground 6.9 m, river 0 %
+- Bogra City Bypass chain 0.75 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.8..26.1 m, ground 19.3..19.5 m, max height over DEM ground 6.8 m, river 0 %
+- Bogra City Bypass chain 0.75 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.8..26.1 m, ground 19.3..19.5 m, max height over DEM ground 6.8 m, river 0 %
+- Palashbari - Hotath Para- Arjunpur Road chain 0.73 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 21.1..27.0 m, ground 20.0..20.3 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Shaheed Buddhijibi Bridge chain 0.72 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.8..11.1 m, ground 3.3..4.7 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+-  chain 0.72 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.9..15.8 m, ground 8.8..9.1 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- New Airport Road chain 0.71 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 10.3..16.5 m, ground 9.8..9.8 m, max height over DEM ground 6.7 m, river 0 %
+- Bogra City Bypass chain 0.71 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 20.3..26.9 m, ground 19.8..20.3 m, max height over DEM ground 6.8 m, river 0 %
+- Bogra City Bypass chain 0.71 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 20.3..26.9 m, ground 19.8..20.3 m, max height over DEM ground 6.8 m, river 0 %
+-  chain 0.71 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.5..19.3 m, ground 12.0..12.7 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Dhaka - Tangail Highway chain 0.69 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 15.5..20.2 m, ground 10.8..13.6 m, max height over DEM ground 7.1 m, river 0 %
+- Dhaka - Tangail Highway chain 0.69 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 15.6..20.2 m, ground 10.9..13.6 m, max height over DEM ground 7.1 m, river 0 %
+-  chain 0.68 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 33.2..39.0 m, ground 32.1..32.4 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.67 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 13.1..19.2 m, ground 10.0..12.6 m, max height over DEM ground 9.0 m, river 0 %, single two-way line
+-  chain 0.66 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.5..11.7 m, ground 4.4..5.0 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Bogra City Bypass chain 0.66 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 21.1..27.1 m, ground 19.8..20.4 m, max height over DEM ground 6.8 m, river 0 %
+- Bogra City Bypass chain 0.66 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 21.1..27.0 m, ground 19.8..20.4 m, max height over DEM ground 6.8 m, river 0 %
+- BRT Line 3 chain 0.66 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 13.1..20.6 m, ground 12.4..12.7 m, max height over DEM ground 7.9 m, river 0 %
+- Purbachal Link Road chain 0.65 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.0..13.2 m, ground 6.4..6.5 m, max height over DEM ground 6.8 m, river 0 %
+- Purbachal Link Road chain 0.65 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.0..13.3 m, ground 6.5..6.6 m, max height over DEM ground 6.7 m, river 0 %
+- Bogra - Rangpur Highway chain 0.64 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 24.0..27.7 m, ground 19.7..21.0 m, max height over DEM ground 7.0 m, river 0 %
+- Pragati Sarani chain 0.64 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.7..15.4 m, ground 8.3..9.2 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Bogra - Rangpur Highway chain 0.64 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 23.9..27.5 m, ground 19.7..20.8 m, max height over DEM ground 7.0 m, river 0 %
+-  chain 0.64 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 22.0..26.5 m, ground 17.7..20.1 m, max height over DEM ground 7.3 m, river 0 %, single two-way line
+-  chain 0.64 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.4..15.5 m, ground 7.6..8.1 m, max height over DEM ground 7.9 m, river 0 %, single two-way line
+- Dhaka - Khulna Highway chain 0.63 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.7..11.7 m, ground 4.0..5.1 m, max height over DEM ground 6.9 m, river 0 %
+- Dhaka - Khulna Highway chain 0.63 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.7..11.7 m, ground 4.0..5.1 m, max height over DEM ground 6.9 m, river 0 %
+- Doratana Bridge Pirojpur - Bagerhat Highway chain 0.63 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.1..10.2 m, ground 2.8..3.6 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+-  chain 0.62 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 11.5..21.2 m, ground 10.9..12.2 m, max height over DEM ground 9.0 m, river 0 %
+-  chain 0.62 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.5..21.2 m, ground 11.0..12.2 m, max height over DEM ground 9.0 m, river 0 %
+-  chain 0.60 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 3.7..9.5 m, ground 2.4..3.0 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+- Dhaka - Chattogram Highway chain 0.59 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.2..15.3 m, ground 8.5..8.8 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.58 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 18.0..23.6 m, ground 16.6..17.5 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+-  chain 0.58 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 18.5..24.8 m, ground 16.6..18.8 m, max height over DEM ground 7.3 m, river 0 %, single two-way line
+-  chain 0.58 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 3.5..11.0 m, ground 2.5..4.9 m, max height over DEM ground 7.2 m, river 0 %, single two-way line
+- Debiganj Karatoa Bridge, Debiganj, Panchagarh chain 0.58 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 59.5..61.4 m, ground 53.2..54.9 m, max height over DEM ground 7.6 m, river 0 %, single two-way line
+- Noapara Bridge chain 0.57 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.4..12.7 m, ground 4.1..6.5 m, max height over DEM ground 7.5 m, river 0 %, single two-way line
+- New Airport Road chain 0.55 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 10.3..16.5 m, ground 9.8..9.8 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.55 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 13.6..16.0 m, ground 8.6..9.4 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Dhaka - Rajshahi Highway chain 0.55 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 16.2..18.6 m, ground 11.6..11.9 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka - Rajshahi Highway chain 0.55 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 16.2..18.6 m, ground 11.6..11.9 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka Trunk Road chain 0.54 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.9..19.9 m, ground 11.7..13.2 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+- Dewanganj Bridge chain 0.54 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.5..16.7 m, ground 9.3..10.4 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+-  chain 0.54 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.6..16.8 m, ground 9.1..9.8 m, max height over DEM ground 7.0 m, river 0 %
+-  chain 0.53 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 37.0..41.8 m, ground 33.5..35.5 m, max height over DEM ground 7.2 m, river 0 %
+- Bogra City Bypass chain 0.52 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 20.3..26.8 m, ground 19.8..20.3 m, max height over DEM ground 6.8 m, river 0 %
+- Bokshi Bari Road chain 0.52 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 27.7..34.1 m, ground 26.6..27.7 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+- Bogra City Bypass chain 0.52 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 20.3..26.8 m, ground 19.8..20.3 m, max height over DEM ground 6.8 m, river 0 %
+-  chain 0.52 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 37.0..41.8 m, ground 33.6..35.5 m, max height over DEM ground 7.2 m, river 0 %
+-  chain 0.51 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 32.8..36.6 m, ground 29.4..30.2 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Dhaka - Rangpur Hwy chain 0.51 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 21.9..24.5 m, ground 17.3..17.8 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka - Aricha Highway chain 0.50 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.4..14.6 m, ground 7.6..8.0 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+- Dhaka - Rangpur Hwy chain 0.50 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 21.9..24.5 m, ground 17.3..17.8 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka - Rangpur Hwy chain 0.49 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 22.4..26.5 m, ground 19.0..19.9 m, max height over DEM ground 7.0 m, river 0 %
+-  chain 0.49 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 18.0..21.5 m, ground 10.7..12.5 m, max height over DEM ground 8.9 m, river 0 %
+- Dhaka - Rangpur Hwy chain 0.49 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 22.4..26.5 m, ground 19.1..20.0 m, max height over DEM ground 7.0 m, river 0 %
+-  chain 0.48 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.7..12.8 m, ground 5.7..6.2 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.48 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.2..12.4 m, ground 5.0..5.7 m, max height over DEM ground 6.9 m, river 0 %
+-  chain 0.47 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.2..12.4 m, ground 5.1..5.7 m, max height over DEM ground 6.9 m, river 0 %
+-  chain 0.47 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.5..9.0 m, ground 2.1..2.3 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Mahananda Bridge chain 0.47 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 24.9..28.0 m, ground 17.4..21.5 m, max height over DEM ground 8.5 m, river 0 %, single two-way line
+-  chain 0.47 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.7..17.4 m, ground 10.1..10.3 m, max height over DEM ground 7.3 m, river 0 %, single two-way line
+-  chain 0.47 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.6..17.1 m, ground 9.6..10.1 m, max height over DEM ground 7.0 m, river 0 %
+-  chain 0.46 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.1..9.8 m, ground 2.7..3.3 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.46 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.8..20.6 m, ground 11.4..12.3 m, max height over DEM ground 9.2 m, river 0 %, single two-way line
+- Itakhola-Motkhola-Kotiadi Road chain 0.46 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.9..14.1 m, ground 7.3..7.4 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Dhaka - Rajshahi Highway chain 0.45 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 16.9..19.1 m, ground 12.3..12.4 m, max height over DEM ground 6.7 m, river 0 %
+- Dhaka - Rajshahi Highway chain 0.45 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 16.9..19.1 m, ground 12.3..12.4 m, max height over DEM ground 6.7 m, river 0 %
+- Dhaka-Narayanganj Link Road chain 0.45 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.9..12.6 m, ground 5.5..5.9 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka-Narayanganj Link Road chain 0.45 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.0..12.6 m, ground 5.5..5.9 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka-Narayanganj Link Road chain 0.44 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.7..11.0 m, ground 4.1..4.4 m, max height over DEM ground 6.7 m, river 0 %
+- Dhaka-Narayanganj Link Road chain 0.44 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.7..11.0 m, ground 4.1..4.3 m, max height over DEM ground 6.7 m, river 0 %
+- BRT Line 3 chain 0.44 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 13.1..19.4 m, ground 12.5..12.7 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.44 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 17.0..19.2 m, ground 12.2..12.5 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Jogonnathpur Bridge chain 0.44 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.5..11.8 m, ground 3.3..5.4 m, max height over DEM ground 7.6 m, river 0 %, single two-way line
+-  chain 0.43 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.4..9.2 m, ground 2.1..2.5 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.43 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.1..18.5 m, ground 8.7..9.8 m, max height over DEM ground 8.9 m, river 0 %, single two-way line
+- Dhaka-Kuakata Highway chain 0.43 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.8..10.2 m, ground 3.4..3.5 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+-  chain 0.42 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.9..10.0 m, ground 3.2..3.3 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.42 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.9..10.0 m, ground 3.2..3.3 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.42 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.5..16.1 m, ground 9.1..9.6 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka–Cumilla Highway chain 0.42 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.9..13.1 m, ground 6.1..6.4 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.42 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.7..11.2 m, ground 4.2..4.5 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.41 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.7..11.2 m, ground 4.3..4.5 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.41 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 11.5..21.9 m, ground 10.9..11.2 m, max height over DEM ground 10.7 m, river 0 %
+- Friendship Bridge chain 0.41 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 21.6..24.7 m, ground 16.3..18.3 m, max height over DEM ground 7.8 m, river 0 %, single two-way line
+-  chain 0.41 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 19.7..21.8 m, ground 14.8..15.2 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+- Chadpur - Faridganj Road chain 0.38 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.3..10.9 m, ground 3.5..4.3 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+-  chain 0.38 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.9..19.6 m, ground 9.5..10.7 m, max height over DEM ground 8.9 m, river 0 %
+- Bayezid Link Road chain 0.36 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.2..17.1 m, ground 9.0..10.5 m, max height over DEM ground 6.9 m, river 0 %
+- Bayezid Link Road chain 0.36 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.3..17.1 m, ground 9.1..10.6 m, max height over DEM ground 6.9 m, river 0 %
+-  chain 0.36 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.7..8.1 m, ground 1.1..1.4 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.7..17.6 m, ground 10.2..10.5 m, max height over DEM ground 7.0 m, river 0 %
+- July 36 Expressway chain 0.35 km, lanes 3, hw 6.07 m, max grade 3.94 % (limit 4.0 %), deck 5.7..11.9 m, ground 5.2..5.9 m, max height over DEM ground 6.6 m, river 0 %
+- Matamuhuri Bridge chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.8..13.3 m, ground 5.8..6.7 m, max height over DEM ground 7.0 m, river 0 %
+- Purbachal Link Road chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.7..11.7 m, ground 5.2..5.8 m, max height over DEM ground 6.4 m, river 0 %, single two-way line
+- July 36 Expressway chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.7..11.9 m, ground 5.2..5.9 m, max height over DEM ground 6.6 m, river 0 %
+- Chattogram-Coxs Bazar Highway chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.9..13.3 m, ground 5.8..6.7 m, max height over DEM ground 7.0 m, river 0 %
+- Matamuhuri Bridge chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.8..13.3 m, ground 5.8..6.7 m, max height over DEM ground 7.0 m, river 0 %
+- Chattogram-Coxs Bazar Highway chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.8..13.3 m, ground 5.8..6.7 m, max height over DEM ground 7.0 m, river 0 %
+- Purbachal Link Road chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.6..11.9 m, ground 5.2..5.9 m, max height over DEM ground 6.6 m, river 0 %, single two-way line
+-  chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.7..8.8 m, ground 1.4..1.5 m, max height over DEM ground 7.3 m, river 0 %, single two-way line
+-  chain 0.34 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.9..16.4 m, ground 7.8..10.2 m, max height over DEM ground 7.7 m, river 0 %, single two-way line
+- Dhaka-Mawa Expressway chain 0.34 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.4..11.5 m, ground 4.8..4.8 m, max height over DEM ground 6.7 m, river 0 %
+- Dhaka-Mawa Expressway chain 0.34 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.4..11.5 m, ground 4.8..4.8 m, max height over DEM ground 6.7 m, river 0 %
+- Rohanpur Bridge chain 0.33 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 25.7..28.9 m, ground 20.0..22.9 m, max height over DEM ground 8.2 m, river 0 %, single two-way line
+- Dhaka - Tangail Highway chain 0.33 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.0..14.8 m, ground 8.1..8.1 m, max height over DEM ground 6.7 m, river 0 %
+- Sumessuri Bridge chain 0.33 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 17.3..20.6 m, ground 12.7..14.5 m, max height over DEM ground 7.6 m, river 0 %, single two-way line
+-  chain 0.33 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 109.0..111.4 m, ground 103.9..104.9 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+-  chain 0.33 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 8.4..15.2 m, ground 7.9..8.4 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+- Sherpur Bridge chain 0.33 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.7..15.0 m, ground 6.5..9.0 m, max height over DEM ground 7.9 m, river 0 %, single two-way line
+- Dhaka - Tangail Highway chain 0.33 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.0..14.8 m, ground 8.1..8.1 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.32 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.1..10.8 m, ground 3.4..4.4 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+- Beutha Bridge chain 0.32 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.7..14.8 m, ground 7.7..8.4 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+-  chain 0.31 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.8..10.6 m, ground 2.9..4.0 m, max height over DEM ground 7.2 m, river 0 %, single two-way line
+- Dhaka–Cumilla Highway chain 0.31 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.9..11.2 m, ground 4.3..4.5 m, max height over DEM ground 6.7 m, river 0 %
+- Dhaka–Cumilla Highway chain 0.31 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.9..11.2 m, ground 4.3..4.5 m, max height over DEM ground 6.7 m, river 0 %
+- Dhaka-Narayanganj Link Road chain 0.31 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.1..10.4 m, ground 4.6..4.7 m, max height over DEM ground 5.7 m, river 0 %
+-  chain 0.31 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 32.4..36.2 m, ground 29.3..29.5 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Dhaka-Narayanganj Link Road chain 0.31 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.1..10.4 m, ground 4.6..4.7 m, max height over DEM ground 5.7 m, river 0 %
+-  chain 0.31 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.5..18.7 m, ground 9.7..9.9 m, max height over DEM ground 9.0 m, river 0 %
+-  chain 0.31 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.8..11.0 m, ground 5.3..5.3 m, max height over DEM ground 5.7 m, river 0 %
+- Purbachal Link Road chain 0.30 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.6..10.8 m, ground 5.1..5.1 m, max height over DEM ground 5.7 m, river 0 %, single two-way line
+- Dhaka-Mymensingh chain 0.30 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 17.5..19.8 m, ground 12.9..13.1 m, max height over DEM ground 6.8 m, river 0 %
+- Dhaka-Mymensingh chain 0.30 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 17.5..19.9 m, ground 12.9..13.2 m, max height over DEM ground 6.8 m, river 0 %
+-  chain 0.30 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 16.3..19.9 m, ground 12.8..13.6 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+- Purbachal Link Road chain 0.30 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.4..10.5 m, ground 4.9..5.0 m, max height over DEM ground 5.6 m, river 0 %, single two-way line
+-  chain 0.30 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.2..18.3 m, ground 11.2..11.7 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+-  chain 0.30 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 17.8..21.2 m, ground 14.4..14.6 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 24.1..27.5 m, ground 20.4..21.1 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Dhaka - Pabna Hwy chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 16.5..18.6 m, ground 11.9..11.9 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+-  chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.8..10.7 m, ground 5.3..5.3 m, max height over DEM ground 5.5 m, river 0 %
+-  chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.6..10.0 m, ground 3.3..3.3 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Purbachal Link Road chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.5..10.3 m, ground 5.0..5.1 m, max height over DEM ground 5.3 m, river 0 %, single two-way line
+- Dhaka - Rajshahi Highway chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 14.6..16.5 m, ground 8.8..9.9 m, max height over DEM ground 7.4 m, river 0 %
+- Dhaka - Rajshahi Highway chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 14.6..16.4 m, ground 8.8..9.9 m, max height over DEM ground 7.4 m, river 0 %
+- Shikolbaha Bridge, Patiya chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.5..9.3 m, ground 2.8..2.9 m, max height over DEM ground 6.5 m, river 0 %, single two-way line
+- Purbachal Link Road chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.4..10.2 m, ground 4.9..5.0 m, max height over DEM ground 5.3 m, river 0 %, single two-way line
+-  chain 0.28 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 26.9..30.0 m, ground 21.2..23.9 m, max height over DEM ground 8.3 m, river 0 %, single two-way line
+-  chain 0.28 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.3..9.4 m, ground 2.6..2.7 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Dhaka-Sylhet Highway chain 0.27 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.5..12.5 m, ground 5.5..5.8 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+-  chain 0.27 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.6..12.6 m, ground 7.0..8.0 m, max height over DEM ground 5.4 m, river 0 %, single two-way line
+- Mawa-Bhanga Expressway chain 0.27 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.0..12.2 m, ground 5.4..5.5 m, max height over DEM ground 6.7 m, river 0 %
+- Mawa-Bhanga Expressway chain 0.27 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.0..12.2 m, ground 5.4..5.5 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.27 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.8..12.2 m, ground 5.5..5.5 m, max height over DEM ground 6.7 m, river 0 %
+- Khairabad Bridge chain 0.27 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.6..9.5 m, ground 2.6..2.8 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Aminbazar Bridge chain 0.26 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.8..10.1 m, ground 3.9..5.2 m, max height over DEM ground 6.1 m, river 0 %
+- Aminbazar Bridge chain 0.26 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.9..10.1 m, ground 4.0..5.2 m, max height over DEM ground 6.2 m, river 0 %
+-  chain 0.26 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 18.3..22.4 m, ground 13.6..17.6 m, max height over DEM ground 7.8 m, river 0 %
+- Aminbazar Bridge chain 0.26 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.7..10.0 m, ground 3.9..5.2 m, max height over DEM ground 6.1 m, river 0 %
+-  chain 0.26 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.0..10.2 m, ground 3.4..3.5 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Aminbazar Bridge chain 0.26 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.9..10.1 m, ground 4.0..5.2 m, max height over DEM ground 6.1 m, river 0 %
+- Mirzapur Shakhipur road chain 0.25 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.6..13.9 m, ground 6.3..7.9 m, max height over DEM ground 7.3 m, river 0 %, single two-way line
+-  chain 0.25 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 22.0..25.4 m, ground 18.7..18.7 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+-  chain 0.25 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.4..16.6 m, ground 7.7..7.9 m, max height over DEM ground 8.8 m, river 0 %
+-  chain 0.25 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.2..10.7 m, ground 3.3..4.1 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+-  chain 0.25 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.4..16.7 m, ground 7.8..7.9 m, max height over DEM ground 8.8 m, river 0 %
+-  chain 0.24 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.7..17.7 m, ground 10.2..10.6 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+- Mohonpur Bridge chain 0.24 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 35.4..37.6 m, ground 30.5..31.0 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+-  chain 0.24 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 21.8..25.3 m, ground 18.5..18.7 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Muradnagar-Homna Road chain 0.24 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.7..10.1 m, ground 3.4..3.5 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+-  chain 0.24 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.3..15.7 m, ground 9.0..9.1 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Thanchi Bridge chain 0.23 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 43.1..44.9 m, ground 31.5..38.5 m, max height over DEM ground 11.8 m, river 0 %, single two-way line
+- Salutikor Bridge chain 0.23 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.8..13.9 m, ground 7.0..7.3 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- durgaaraampur obhaar brij chain 0.23 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.6..10.7 m, ground 4.0..4.0 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Zakiganj-Sylhet Rd chain 0.23 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 22.8..24.9 m, ground 17.8..18.3 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+-  chain 0.23 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.8..10.9 m, ground 4.2..4.3 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Sunamganj - Sylhet Highway chain 0.23 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 13.1..14.9 m, ground 6.8..8.4 m, max height over DEM ground 7.7 m, river 0 %, single two-way line
+- Dhaka–Cumilla Highway chain 0.23 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.2..11.3 m, ground 4.5..4.6 m, max height over DEM ground 6.8 m, river 0 %
+- Lakhai morakori saril road chain 0.23 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.5..13.5 m, ground 5.7..7.0 m, max height over DEM ground 7.2 m, river 0 %, single two-way line
+- Paikpara Road chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 13.7..15.9 m, ground 9.1..9.2 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Dhaka–Cumilla Highway chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.2..11.3 m, ground 4.5..4.6 m, max height over DEM ground 6.8 m, river 0 %
+- Kaikertek Road chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.8..10.1 m, ground 3.4..3.5 m, max height over DEM ground 6.6 m, river 0 %, single two-way line
+-  chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 34.0..36.0 m, ground 29.0..29.4 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+-  chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.8..14.9 m, ground 8.2..8.2 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+-  chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.7..10.8 m, ground 4.0..4.1 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Birulia Bridge chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 2.6..6.1 m, ground 2.1..2.1 m, max height over DEM ground 4.0 m, river 0 %, single two-way line
+-  chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.3..9.5 m, ground 2.7..2.9 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+-  chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.6..14.7 m, ground 8.0..8.1 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Khutakhali-Maheshkhali Road chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.8..7.7 m, ground 0.9..1.0 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Jamalpur-Melandah Rd chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 20.7..22.8 m, ground 16.0..16.2 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+-  chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.4..9.2 m, ground 2.5..2.5 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+-  chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.2..8.9 m, ground 2.1..2.2 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.3..9.6 m, ground 2.8..3.2 m, max height over DEM ground 6.6 m, river 0 %, single two-way line
+-  chain 0.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 14.9..18.0 m, ground 11.2..11.6 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- hat pangashi bridge chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 13.9..16.8 m, ground 9.5..10.3 m, max height over DEM ground 7.2 m, river 0 %, single two-way line
+-  chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.2..15.5 m, ground 8.8..9.2 m, max height over DEM ground 6.5 m, river 0 %, single two-way line
+-  chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 22.4..25.4 m, ground 18.7..18.7 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.7..14.3 m, ground 6.9..8.2 m, max height over DEM ground 7.4 m, river 0 %
+- Tangail-Mymensingh Highway chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 15.9..18.2 m, ground 11.3..11.6 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 22.4..25.4 m, ground 18.7..18.7 m, max height over DEM ground 6.7 m, river 0 %
+-  chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.8..12.0 m, ground 5.5..5.6 m, max height over DEM ground 6.5 m, river 0 %
+- Mawa-Bhanga Expressway chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.1..12.3 m, ground 5.5..5.6 m, max height over DEM ground 6.8 m, river 0 %
+- Mawa-Bhanga Expressway chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.1..12.2 m, ground 5.5..5.6 m, max height over DEM ground 6.8 m, river 0 %
+-  chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 14.1..20.0 m, ground 8.5..14.0 m, max height over DEM ground 10.2 m, river 0 %, single two-way line
+-  chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.7..14.2 m, ground 6.9..8.1 m, max height over DEM ground 7.3 m, river 0 %
+-  chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 4.8..8.1 m, ground 2.9..3.3 m, max height over DEM ground 5.1 m, river 0 %, single two-way line
+-  chain 0.21 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.7..10.9 m, ground 4.3..4.6 m, max height over DEM ground 6.4 m, river 0 %, single two-way line
+- Dhaka-Sylhet Highway chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 15.0..17.5 m, ground 10.6..10.8 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+-  chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.7..14.2 m, ground 6.8..8.1 m, max height over DEM ground 7.4 m, river 0 %
+- Mawa-Bhanga Expressway chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.4..12.0 m, ground 6.2..6.5 m, max height over DEM ground 5.7 m, river 0 %
+-  chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.8..10.9 m, ground 4.5..4.7 m, max height over DEM ground 6.4 m, river 0 %, single two-way line
+-  chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 20.5..23.5 m, ground 16.8..17.2 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- bilshaa brij chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.4..15.5 m, ground 9.1..9.1 m, max height over DEM ground 6.4 m, river 0 %, single two-way line
+- Dhaka-Chattogram Highway chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.5..12.9 m, ground 6.1..6.2 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Mawa-Bhanga Expressway chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.5..12.0 m, ground 6.2..6.5 m, max height over DEM ground 5.7 m, river 0 %
+- shekh raasel setu chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.4..13.3 m, ground 6.3..6.7 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+-  chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.6..10.7 m, ground 3.9..4.0 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Barisal-Pirojpur Highway chain 0.20 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..11.5 m, ground 3.9..5.0 m, max height over DEM ground 7.3 m, river 0 %, single two-way line
+- Cumilla-Sylhet Highway chain 0.17 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.6..9.8 m, ground 3.0..3.1 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Cumilla-Sylhet Highway chain 0.17 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 7.6..9.8 m, ground 3.0..3.1 m, max height over DEM ground 6.7 m, river 0 %, single two-way line
+- Dhaka-Mawa Expressway (ramp): original chain 424 m, cut 0 m at the nose (lateral gap there 9.2 m), ramp 424 m, lanes 2, hw 4.65 m, starts on  at y 7.86 m, ends y 7.86 m (ground 3.2 m), max grade 3.94 % (limit 4.0 %)
+- Dhaka-Mawa Expressway (ramp): original chain 424 m, cut 0 m at the nose (lateral gap there 8.9 m), ramp 424 m, lanes 2, hw 4.65 m, starts on  at y 7.87 m, ends y 7.86 m (ground 3.3 m), max grade 3.94 % (limit 4.0 %)
 - Dhaka Elevated Expressway (ramp): original chain 1223 m, cut 73 m at the nose (lateral gap there 7.0 m), ramp 1150 m, lanes 1, hw 2.83 m, starts on Dhaka Elevated Expressway at y 21.22 m, ends y 14.06 m (ground 13.6 m), max grade 3.94 % (limit 4.0 %)
 - Dhaka Elevated Expressway (ramp): original chain 1200 m, cut 72 m at the nose (lateral gap there 7.0 m), ramp 1128 m, lanes 1, hw 2.83 m, starts on Dhaka Elevated Expressway at y 20.98 m, ends y 12.66 m (ground 12.3 m), max grade 3.94 % (limit 4.0 %)
 - Dhaka Elevated Expressway (ramp): original chain 280 m, cut 26 m at the nose (lateral gap there 4.9 m), ramp 254 m, lanes 1, hw 2.83 m, starts on Tejgaon Link Flyover at y 19.20 m, ends y 12.76 m (ground 12.3 m), max grade 3.94 % (limit 4.0 %)
+- Purbachal Link Road (ramp): original chain 138 m, cut 0 m at the nose (lateral gap there 8.0 m), ramp 138 m, lanes 1, hw 2.42 m, starts on Purbachal Link Road at y 12.32 m, ends y 6.96 m (ground 6.5 m), max grade 3.94 % (limit 4.0 %)
 - Bahaddarhat Elevatedway (ramp): original chain 304 m, cut 14 m at the nose (lateral gap there 7.1 m), ramp 290 m, lanes 1, hw 2.83 m, starts on Bahaddarhat Elevatedway at y 15.61 m, ends y 6.66 m (ground 6.2 m), max grade 3.94 % (limit 4.0 %)
 - Bahaddarhat Elevatedway (ramp): original chain 287 m, cut 14 m at the nose (lateral gap there 7.2 m), ramp 273 m, lanes 1, hw 2.83 m, starts on Bahaddarhat Elevatedway at y 15.53 m, ends y 6.66 m (ground 6.2 m), max grade 3.94 % (limit 4.0 %)
 
-piers 1928 (median 1417, single 511)
-ramps 5 = 3096 m; short chains left on the ground (no end on an elevated deck): 18 = 8781 m
+piers 5720 (median 3204, single 2516)
+ramps 8 = 4083 m; short chains left on the ground (no end on an elevated deck): 21 = 8203 m
   - ground chain Mawa-Bhanga Expressway 699 m
   - ground chain Mawa-Bhanga Expressway 705 m
   - ground chain Mawa-Bhanga Expressway 454 m
   - ground chain Mawa-Bhanga Expressway 456 m
   - ground chain Mawa-Bhanga Expressway 641 m
   - ground chain Mawa-Bhanga Expressway 643 m
-  - ground chain Dhaka-Mawa Expressway 424 m
-  - ground chain Dhaka-Mawa Expressway 424 m
   - ground chain Dhaka-Mawa Expressway 604 m
   - ground chain Dhaka-Mawa Expressway 604 m
   - ground chain Dhaka-Mawa Expressway 101 m
@@ -89,9 +337,26 @@ ramps 5 = 3096 m; short chains left on the ground (no end on an elevated deck): 
   - ground chain Mayor Mohammad Hanif Flyover 59 m
   - ground chain Mayor Mohammad Hanif Flyover 139 m
   - ground chain Banasree-Hatirjheel U Loop 73 m
+  - ground chain Purbachal Link Road 0 m
+  - ground chain Dhaka–Cumilla Highway 0 m
+  - ground chain  128 m
+  - ground chain  95 m
   - ground chain Dewanhat Elevatedway 43 m
+  - ground chain Matarbari Deep Sea Port Road 47 m
   - ground chain Mawa-Bhanga Expressway 1128 m
   - ground chain Mawa-Bhanga Expressway 1003 m
+- NOTE viaduct Pangsha To Narua (unclassified) 6617 m at x -4847 z -89824: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct Khubjipur to Telkupi Road (residential) 2279 m at x -24565 z -173535: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct Ganadanagar to Biaghat Road (residential) 3650 m at x -27633 z -175613: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct (no name) (service) 1371 m at x 91767 z -109514: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct West Bilbilas Road (tertiary) 1953 m at x 97681 z 49877: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct (no name) (unclassified) 1426 m at x 7989 z -137131: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct Khandarpar- Gobindapur (unclassified) 1194 m at x 31858 z -46701: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct Hoglabunia Matibhanga Road (unclassified) 6897 m at x 40706 z 2709: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct (no name) (tertiary) 1123 m at x 47422 z -59997: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct (no name) (tertiary) 1003 m at x 48413 z -59463: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE viaduct Bazukathi Middle Road (unclassified) 3075 m at x 47348 z 23278: a minor road 'bridge' longer than 1000 m = OSM tag doubt, stays a ground road
+- NOTE 43 type 2 chains (42.1 km) cross water: river bridges, left to the automatic water bridge of the game
 - NOTE Bahaddarhat Elevatedway chain 3.62 km start: profile crown 24.8 m is 16.4 m over the DEM ground (design never goes over 10 m); used DEM + 0.4 m
 - NOTE Bahaddarhat Elevatedway chain 1.39 km end: the ground road crown is 2.1 m under the DEM ground (ground road in a cutting; the profile is not changed because the ground is not flat there)
 - NOTE Kalshi Flyover chain 1.58 km start: the ground road crown is 2.5 m under the DEM ground (ground road in a cutting; the profile is not changed because the ground is not flat there)
@@ -118,11 +383,60 @@ ramps 5 = 3096 m; short chains left on the ground (no end on an elevated deck): 
 - NOTE Kalshi Flyover chain 0.28 km end: mid-air junction on Kalshi Flyover (1.1 m away), ends at its height 14.84 m
 - NOTE Shahid Tajuddin Ahmad Avenue Flyover chain 0.16 km start: mid-air junction on Shahid Tajuddin Ahmad Avenue Flyover (0.3 m away), starts at its height 19.41 m
 - NOTE Shahid Tajuddin Ahmad Avenue Flyover chain 0.16 km end: mid-air junction on Malibagh Mouchak Flyover (1.7 m away), ends at its height 19.38 m
+- NOTE siddie mey'r mhiuddin caudhurii phlaaiobhaar chain 14.34 km start: mid-air junction on Bahaddarhat Elevatedway (0.8 m away), starts at its height 28.90 m
+- NOTE Dhaka - Demra Highway chain 5.27 km end: mid-air junction on Dhaka - Demra Highway (0.0 m away), ends at its height 7.86 m
+- NOTE Dhaka-Chattogram Highway chain 1.09 km end: mid-air junction on Dhaka-Chattogram Highway (1.1 m away), ends at its height 10.00 m
+- NOTE Dhaka-Chattogram Highway chain 1.09 km start: mid-air junction on Dhaka-Chattogram Highway (0.0 m away), starts at its height 9.96 m
+- NOTE  chain 0.67 km start: mid-air junction on Dhaka Elevated Expressway (0.6 m away), starts at its height 19.01 m
+- NOTE Dhaka - Khulna Highway chain 0.63 km start: mid-air junction on Dhaka - Khulna Highway (0.6 m away), starts at its height 8.68 m
+- NOTE Dhaka - Khulna Highway chain 0.63 km end: mid-air junction on Dhaka - Khulna Highway (0.0 m away), ends at its height 9.36 m
+- NOTE  chain 0.62 km start: mid-air junction on Dhaka Elevated Expressway (0.5 m away), starts at its height 21.22 m
+- NOTE  chain 0.62 km end: mid-air junction on Dhaka Elevated Expressway (0.1 m away), ends at its height 21.24 m
+- NOTE  chain 0.54 km end: mid-air junction on Mayor Mohammad Hanif Flyover (1.4 m away), ends at its height 16.80 m
+- NOTE  chain 0.52 km start: mid-air junction on  (4.0 m away), starts at its height 38.56 m
+- NOTE  chain 0.49 km start: mid-air junction on Dhaka Elevated Expressway (0.7 m away), starts at its height 21.48 m
+- NOTE  chain 0.49 km end: mid-air junction on  (1.7 m away), ends at its height 18.78 m
+- NOTE  chain 0.48 km end: mid-air junction on  (1.7 m away), ends at its height 11.75 m
+- NOTE  chain 0.47 km start: mid-air junction on  (0.5 m away), starts at its height 11.84 m
+- NOTE  chain 0.47 km end: mid-air junction on Mayor Mohammad Hanif Flyover (1.8 m away), ends at its height 17.43 m
+- NOTE  chain 0.47 km start: mid-air junction on Mayor Mohammad Hanif Flyover (0.5 m away), starts at its height 17.10 m
+- NOTE  chain 0.46 km end: mid-air junction on Dhaka Elevated Expressway (0.6 m away), ends at its height 20.64 m
+- NOTE  chain 0.43 km start: mid-air junction on Mayor Mohammad Hanif Flyover (0.4 m away), starts at its height 16.77 m
+- NOTE  chain 0.41 km start: mid-air junction on Dhaka Elevated Expressway (0.8 m away), starts at its height 21.90 m
+- NOTE  chain 0.38 km end: mid-air junction on Dhaka Elevated Expressway (0.9 m away), ends at its height 19.63 m
+- NOTE  chain 0.35 km end: mid-air junction on Mayor Mohammad Hanif Flyover (1.0 m away), ends at its height 17.59 m
+- NOTE  chain 0.33 km end: mid-air junction on Pragati Sarani (0.8 m away), ends at its height 15.22 m
+- NOTE  chain 0.31 km end: mid-air junction on Dhaka Elevated Expressway (0.7 m away), ends at its height 18.71 m
+- NOTE  chain 0.30 km end: mid-air junction on Mayor Mohammad Hanif Flyover (0.9 m away), ends at its height 18.18 m
+- NOTE  chain 0.26 km start: mid-air junction on  (0.1 m away), starts at its height 20.76 m
+- NOTE  chain 0.25 km end: mid-air junction on Dhaka-Mawa Expressway (1.3 m away), ends at its height 16.63 m
+- NOTE  chain 0.25 km start: mid-air junction on Dhaka-Mawa Expressway (1.8 m away), starts at its height 16.65 m
+- NOTE  chain 0.24 km start: mid-air junction on Mayor Mohammad Hanif Flyover (1.1 m away), starts at its height 17.66 m
+- NOTE (no name) chain 0.23 km at x 291098 z 89867: ends 31.7 / 49.3 m, steeper than 1:25 end to end (hill road), stays a ground road
+- NOTE Cumilla-Sylhet Highway chain 0.17 km start: mid-air junction on Cumilla-Sylhet Highway (0.0 m away), starts at its height 7.56 m
+- NOTE Cumilla-Sylhet Highway chain 0.17 km end: mid-air junction on Cumilla-Sylhet Highway (1.2 m away), ends at its height 7.81 m
+- NOTE viaduct chain (no name) 622 m at x 91580 z -107087: crosses another deck too close and cannot climb over it, stays a ground road
+- NOTE viaduct chain (no name) 362 m at x 91588 z -107016: crosses another deck too close and cannot climb over it, stays a ground road
+- NOTE  raised over Pragati Sarani near x 91746 z -107143 (gap was 1.8 m, needs 6.8 m: clear + slab)
+- NOTE  raised over  near x 91801 z -107132 (gap was 2.1 m, needs 6.8 m: clear + slab)
 - NOTE Dhaka Elevated Expressway raised over Mohakhali Flyover near x 89729 z -102600 (gap was 2.0 m, needs 7.2 m: clear + slab)
 - NOTE Dhaka Elevated Expressway raised over Tejgaon Link Flyover near x 89424 z -101015 (gap was 2.0 m, needs 7.2 m: clear + slab)
 - NOTE Dhaka Elevated Expressway raised over Kuril Flyover near x 92300 z -107727 (gap was 5.5 m, needs 7.2 m: clear + slab)
+- NOTE Dhaka Elevated Expressway raised over Pragati Sarani near x 92082 z -107150 (gap was 2.4 m, needs 7.2 m: clear + slab)
+- NOTE Dhaka Elevated Expressway raised over  near x 89648 z -102119 (gap was 5.2 m, needs 7.2 m: clear + slab)
+- NOTE Dhaka Elevated Expressway raised over Pragati Sarani near x 92068 z -107151 (gap was 2.3 m, needs 7.2 m: clear + slab)
+- NOTE Dhaka Elevated Expressway raised over  near x 90134 z -104887 (gap was 1.7 m, needs 7.2 m: clear + slab)
+- NOTE Bahaddarhat Elevatedway raised over  near x 233705 z 55699 (gap was 1.9 m, needs 7.2 m: clear + slab)
 - NOTE Mayor Mohammad Hanif Flyover raised over Mayor Mohammad Hanif Flyover near x 92708 z -95234 (gap was 5.4 m, needs 6.8 m: clear + slab)
+- NOTE Mayor Mohammad Hanif Flyover raised over  near x 93340 z -94944 (gap was 6.6 m, needs 6.8 m: clear + slab)
+- NOTE Mayor Mohammad Hanif Flyover raised over  near x 93318 z -94952 (gap was 6.2 m, needs 6.8 m: clear + slab)
 - NOTE Mayor Mohammad Hanif Flyover raised over Mayor Mohammad Hanif Flyover near x 92694 z -95256 (gap was 6.5 m, needs 6.8 m: clear + slab)
 - NOTE Khilgaon Flyover Loop raised over Khilgaon Flyover Loop near x 92629 z -98361 (gap was 1.7 m, needs 6.8 m: clear + slab)
 - NOTE Khilgaon Flyover Loop raised over Khilgaon Flyover near x 92617 z -98350 (gap was 2.0 m, needs 6.8 m: clear + slab)
+- NOTE  raised over Kuril Flyover near x 92206 z -107709 (gap was 5.9 m, needs 6.8 m: clear + slab)
+- NOTE BRT Line 3 raised over  near x 88531 z -126056 (gap was 5.9 m, needs 6.8 m: clear + slab)
+- NOTE  raised over  near x 93304 z -94972 (gap was 4.8 m, needs 6.8 m: clear + slab)
+- NOTE Dewanhat Overpass 0.35 km: 4 lanes would overlap its partner carriageway (9.4 m apart), now 2 lanes
+- NOTE siddie mey'r mhiuddin caudhurii phlaaiobhaar 14.34 km: 4 lanes would overlap its partner carriageway (7.8 m apart), now 2 lanes
 - NOTE Mayor Mohammad Hanif Flyover short chain 139 m: too short to come down at 1:25 (2.8 m in 70 m) and its other end is on no deck, stays a ground road
+- NOTE Purbachal Link Road short chain 0 m: never leaves the main deck (lateral gap too small), stays a ground road

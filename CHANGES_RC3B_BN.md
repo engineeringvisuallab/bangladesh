@@ -160,3 +160,73 @@ Joma: main deck 52.2 km, ramp 2.8 km, pillar 911 (median 681).
 3. Mayor Hanif x 92700 z -95240 (loop er upor loop), Khilgaon x 92620 z -98350.
 4. Kuril x 92300 z -107727, Bhulta x 107180 z -103040.
 5. F12 Console error, FPS (deck ager cheye 2 gun).
+
+---
+
+# RC-3b step 6 - viaduct (type 2) game e (v0.50)
+
+## User er kotha
+"ok next step" (v0.49 flyover OK) -> step 6 viaduct.
+
+## Ki holo
+- Viaduct (type 2 = OSM e `bridge` flag, naam e flyover / expressway nai, major road >= 200 m ba je kono road >= 500 m) ekhon expressway + flyover er sathe ek file e: `make_elevated_deck.py run game\public\data --type 0,1,2 --name ''` (bat updated, ~2 minute lage). Deck jomi theke 6.5 m, slab 1.2 m, pier 25 m, ramp 1:25 (e:1).
+- **Je gulo deck hoy NA (ground road thake, ager moto):**
+  - Nodir upor (250 m river mask e pore) 43 chain, 42.1 km: egulo nodir bridge, game er automatic water bridge (RC-3a rule) bananor kaj kore (Lalon Shah, Payra, Kanchpur, Kalna, Tista ...).
+  - Choto road (tertiary / village / service) e 1000 m er beshi lomba "bridge" = OSM tag er vul (jemon Hoglabunia Matibhanga Road 6.9 km, Pangsha to Narua 6.6 km): 11 ta. Seema `elevated_design.json` e `minorMaxM`.
+  - Pahari road jar duto prant er height tofat 1:25 er cheye khara: 1 ta (x 291098 z 89867).
+  - Onno deck ke khub kache diye kate ar uthte pare na: 2 ta choto unnamed piece (Kuril / Pragati Sarani er kache).
+- Baki tool niyom step 5 er moto (mid-air junction, crossing e upor er deck uchu, crossing pass 7 bar porjonto).
+
+## Songkha (e:1)
+| Type | Deck | Km | Note |
+|---|---|---|---|
+| 0 expressway | 18 | 56.1 | ramp shoho |
+| 1 flyover | 55 | 50.6 | v0.49 er moto |
+| 2 viaduct | 248 | 151.0 | 78 naam + 100 naam chhara: Bogra City Bypass, Dhaka-Chattogram Hwy, Purbachal Link Road, Dhaka-Narayanganj Link, Dhaka-Rajshahi, BRT Line 3, Aminbazar, Karnaphuli Tunnel Road, Chattogram er 14.3 km elevated expressway (OSM naam "siddie mey'r mhiuddin caudhurii phlaaiobhaar") ... |
+Joma pier 5904. File 663 KB (age 243 KB).
+
+## Test (sotti kotha)
+- Python `selftest` 10/10, `check` ALL OK (2 WARN ager moto: Kalshi, Dewanhat Overpass cutting).
+- TS: `typecheck` OK, `build` OK, `test:elevated` ALL OK (notun: viaduct count; viaduct er niche faka shudhu >= 1.5 m dhora hoy, karon choto viaduct duto ramp er majhe puro 6.5 m e uthte pare na; ramp er ground prant highway embankment er crown e (<= 10.5 m) milte pare), `test:bed` / `test:width` ALL OK, `test:stream` ager 5 ta purono FAIL.
+- **Browser e dekha hoyni.**
+
+## Limit
+- 2 jaygay deck kache kache: Dhaka Elevated x unnamed viaduct (x 90144 z -104889, 1.7 m) ar Mayor Hanif x unnamed (x 92701 z -95240, 5.5 m). Duto-i junction er 80 m er moddhe, tai tool chhuy ni.
+- Choto viaduct (300-400 m) puro 6.5 m e uthe na, majhe ektu kom (ramp 1:25).
+- Viaduct er naam OSM theke; naam chhara 100 ta. Kon gulo sotti viaduct ar kon gulo shudhu culvert / choto bridge, data te nai.
+- FPS: deck ar pier onek beshi (pier 1928 -> 5904). Chunk e shudhu kacher gulo bana hoy, kintu browser e FPS dekho.
+
+## Dekho (browser e)
+1. Bogra City Bypass (key 0 diye Bogra), Purbachal Link Road (Dhaka purbo), Dhaka-Chattogram Highway: uchu deck, pier, duto prante ramp road er sathe mile?
+2. Chattogram elevated expressway: Bahaddarhat theke shuru, pahar er upor.
+3. Nodir bridge (Kanchpur, Lalon Shah): ager moto automatic bridge ache?
+4. F12 Console error, FPS.
+
+---
+
+# RC-3b step 7 - junction e parapet khola (v0.51)
+
+## User er kotha
+"ok next" (v0.50 viaduct OK) -> ramp junction: deck theke ramp e gari jete parbe.
+
+## Ki holo
+- Game load e (`RoadLines.openJunctions`, `buildElevated` er shesh e) prottek deck piece er duto parapet (dan / bam) check hoy: parapet er jaiga jodi **onno deck er upor ba thik pashe** (tar kinar `junctionIn` = -0.4 m, mane kinar 0.4 m bahire porjonto) ar duto deck er top **0.8 m er moddhe** (`junctionDy`), oi 8 m piece e parapet bana hoy na. Mesh ar Rapier collider duto thekei bad.
+- Eta kaj kore: ramp er nose (Dhaka Elevated er 3 ta ramp, Bahaddarhat), branch je onno deck er upor shuru hoy (Moghbazar, Mayor Hanif, Khilgaon, Kalshi ...), ek height e kata kati (Moghbazar, Bhulta, Tajuddin x Malibagh).
+- Jekhane duto deck alada height e (ekta arekta er upor diye), kichu khole na. Ek-i deck er nijer piece er sathe kokhono khole na.
+- Tool (data): naam chhara carriageway ekhon naam ala carriageway er sathe jora hoy (OSM e prayi ek dik e naam thake). Jora carriageway jodi ekta arekta er upor pore (4 lane tag shudhu ek dik e), choura tar partner er lane nay: Chattogram elevated expressway ar Dewanhat Overpass 4 -> 2 lane. Pier 5720 (median 3204).
+
+## Test (sotti kotha)
+- `test:elevated` ALL OK, notun: Dhaka Elevated er 3 ta ramp nose e ramp ar main deck duto tei parapet khola; Dhaka Elevated er majhe duto parapet ache; nose e parapet er jaigay ball felle deck e pore (deck 21.06, ball 21.27; parapet thakle 22.16 hoto). Mot 11704 parapet piece khola (beshir bhag jekhane duto deck ek-i jaigay overlap kore, jemon Chattogram expressway + Bahaddarhat).
+- `typecheck`, `build`, `test:bed`, `test:width` OK; `test:stream` ager 5 ta purono FAIL. Python `check` ALL OK.
+- **Browser e dekha hoyni.** Gari diye deck theke ramp e jaoya test kora hoyni (shudhu ball).
+
+## Limit
+- Khola jaygay ramp ar main deck er majhe 0.3 m porjonto chikon faka thakte pare (gore), parapet nai. Gore er "nose" concrete / road marking nai (RC-3c).
+- Divided road er duto carriageway jodi chhuye thake (centre < ~9.5 m), majher parapet khule jay.
+- AI gari deck e cholbe na.
+
+## Dekho (browser e)
+1. Key 0, x 89394 z -100783 (Dhaka Elevated ramp nose): gari chaliye main deck theke ramp e namo.
+2. Tejgaon x 89535 z -101006: Tejgaon Link Flyover theke ramp.
+3. Moghbazar x 91150 z -98910: branch e uthte / namte parapet atkay?
+4. F12 Console error, FPS.

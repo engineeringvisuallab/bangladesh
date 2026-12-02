@@ -26,7 +26,7 @@ ok(idx.chunks.length > 100, `manifest lists ${idx.chunks.length} union chunks`);
 let allFine = true;
 for (const [cx, cz] of idx.chunks) { const c = await real.get(cx, cz); if (!c) allFine = false; }
 ok(allFine, 'every listed chunk file loads and validates');
-ok(real.stats.empty === real.stats.loaded && real.stats.rejected === 0, `all ${real.stats.loaded} chunks are empty, none rejected (empty package = fine)`);
+ok(real.stats.rejected === 0, `all ${real.stats.loaded} chunks load, none rejected (${real.stats.empty} empty; since SH-3b the roads are in category r)`);
 const grp = new THREE.Group();
 const h = real.attach(idx.chunks[0][0], idx.chunks[0][1], 0, grp, () => true);
 await tick();

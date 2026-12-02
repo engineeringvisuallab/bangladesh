@@ -224,7 +224,14 @@ export const Config = {
    * `brightness`: colour multiplier of the picture (1 = as in the photo, then lit by the sun like the rest of the ground).
    * `detailNear`: within this distance (m) a fine grain is mixed into the soft photo. `keepUnused`: tiles kept in memory after no chunk uses them.
    */
-  shimabari: { satellite: true, fadeM: 120, brightness: 1.0, detailNear: 60, keepUnused: 6, /** Union package (SH-2b): chunk files public/data/shimabari/pkg, streamed with the chunks. */ package: true },
+  shimabari: { satellite: true, fadeM: 120, brightness: 1.0, detailNear: 60, keepUnused: 6, /** Union package (SH-2b): chunk files public/data/shimabari/pkg, streamed with the chunks. */ package: true,
+    /**
+     * ROAD EMBANKMENT (SH-3b): the ground is raised under / beside the package roads (category r). Heights come from the package (`h`, m above the surrounding ground:
+     * highway 1.8, union road 1.0, village road 0.5, footpath 0.2 - all ESTIMATES, rule SHIMABARI_REF_BN.md 2a). `hMul` scales all of them (1 = as in the file),
+     * `defaultH` is used when a piece has no `h`. Cross-section: flat crown (half the road width) -> `shoulder` m falling `camber` m -> slope 1 : `slope`.
+     * `riverFade`: no embankment on land with this much river cover (the banks of a river stay natural; bridges are made by the road lines).
+     */
+    bed: { enabled: true, hMul: 1, defaultH: 0.5, shoulder: 1.5, camber: 0.1, slope: 2, riverFade: 0.12 } },
   lod: {
     /**
      * Distance (m, measured to the nearest edge of the chunk) up to which each LOD is used.

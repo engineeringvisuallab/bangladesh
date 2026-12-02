@@ -1,5 +1,5 @@
 # HANDOFF - SHIMABARI UNION (Bangladesh game) - READ THIS FIRST, it is self-contained
-Version v0.31 (2026-12-02). Je kono notun chat / AI ei file pore kaj chalate parbe. **Age SH-1b (mosaic fix, `Shimabari_UP.pdf` lage), tarpor SH-3b.** SH-2a / 2b / 3a kora, user er browser dekha baki. Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
+Version v0.32 (2026-12-02). Je kono notun chat / AI ei file pore kaj chalate parbe. **Age SH-1b (mosaic fix, `Shimabari_UP.pdf` lage), tarpor SH-3b.** SH-2a / 2b / 3a kora, user er browser dekha baki. Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
 
 ## 0. Ek line e
 User er bari **Shimabari Union** (Bogura, Rajshahi division) ke Bangladesh game e **realistic** kora. Prothome ei union, tarpor baki desh. Game = browser (Vite + three.js + Rapier), repo `bangladesh-open-world` (`game/`, `tools/`, `data/`, `docs/`). Shob ager Bangladesh kaj: `PROJECT_STEPS.md` (v0.27, section 5 status table, section 5b rules).
@@ -64,7 +64,8 @@ Satellite tile e ~8 m strip e shear / sawtooth ache (ghor, highway dhar tukro tu
 | SH-2b package schema (v0.30, `world/UnionPackage.ts`, `docs/SHIMABARI_PACKAGE_BN.md`, `CHANGES_SH2B_BN.md`, `npm run test:pkg`) | DONE (typecheck + build + test OK, browser e dekha hoyni, kichu ankhe na) |
 | SH-1b mosaic fix: strip shear / sawtooth (`CHANGES_SH3A_BN.md` Result 2). User `Shimabari_UP.pdf` upload korbe | TODO <- next |
 | SH-3a road vs satellite offset check (no code): ~3-5 m, shift lagbe na | DONE (user OK baki) |
-| SH-3b.. roads package data + embankment | TODO (SH-1b er por) |
+| SH-3b roads package data (237 piece, `make_shimabari_roads.py`) + embankment (`world/RoadBed.ts`, `Config.shimabari.bed`, `CHANGES_SH3B_BN.md`, `npm run test:bed`) | DONE (typecheck + build + test OK, browser e dekha hoyni, user "OK" / screenshot ashbe) |
+| SH-3c flyover N5, road width, drain | TODO (optional) |
 | SH-4 nodi / khal / pukur | TODO |
 | SH-5 ghor, gach, jomi | TODO |
 | SH-6 full stream + test | TODO |

@@ -11,7 +11,7 @@ Ek ta jaygay union er shob data: **roads, water, buildings, trees, fields**. Pro
 | `tools/preprocess/make_shimabari_pkg.py` | `init` (empty chunk file + manifest), `validate`, `selftest`; `Package.put(cat, feature)` |
 | `game/scripts/pkg-test.ts` (`npm run test:pkg`) | headless test |
 
-Ekhon 117 ta chunk file, **shob empty** (`{"v":1,"cx":..,"cz":..}`). Manifest e jeta nai, game seta fetch-i kore na.
+Ekhon 118 ta chunk file. **Category r (roads) bhora** (SH-3b, `tools/preprocess/make_shimabari_roads.py`: 237 piece, 61.9 km, prottek piece ek chunk e, pore er chunk er prothom point soho); baki category empty (`{"v":1,"cx":..,"cz":..}`). Manifest e jeta nai, game seta fetch-i kore na.
 
 ## Chunk file
 ```json
@@ -29,7 +29,7 @@ Ekhon 117 ta chunk file, **shob empty** (`{"v":1,"cx":..,"cz":..}`). Manifest e 
 ## Category gulo
 | Cat | `k` | Field | Min point |
 |---|---|---|---|
-| **r** road | 0 highway, 1 union / upazila, 2 village, 3 footpath / ail | `p` centre line, `w` width m, `h` crown height jomi er upor m (rule: SHIMABARI_REF_BN.md 2a), `br` 1 = bridge, `n` naam | 2 |
+| **r** road | 0 highway, 1 union / upazila, 2 village, 3 footpath / ail | `p` centre line, `w` width m, `h` crown height jomi er upor m (rule: SHIMABARI_REF_BN.md 2a), `br` 1 = bridge (embankment hoy na), `n` naam, `hs` (optional) prottek point e 0..1: union er baire embankment er height kombe (SH-3b) | 2 |
 | **w** water | 0 nodi, 1 khal, 2 pukur | `p` ring (area) **ba** `line:1` + `w` width (centre line), `d` gobhirota m, `bh` par er uchuta m | 3 (line: 2) |
 | **b** building | 0 kacha (tin / mati), 1 pakka brick, 2 bohutola, 3 dokan, 4 mosjid / school, 5 shed | `p` footprint ring, `f` tola, `a` yaw degree, `pl` 0 = nearest road level, 1 = ground, 2 = highway er cheye nichu, `ph` plinth height m (override) | 3 |
 | **t** trees | 0 aam, 1 kola, 2 narkel, 3 supari, 4 rain tree / mahogany, 5 taal / palm, 6 bash, 7 onno | `p` = gach er point gulo, `h` height m | 1 |

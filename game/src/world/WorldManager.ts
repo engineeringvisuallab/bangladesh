@@ -22,6 +22,7 @@ import { getBdRailLines } from '../rail/RailLines';
 import { getBdBusStops } from '../roads/BusStops';
 import { SatelliteLayer, type SatHandle } from './SatelliteLayer';
 import { UnionPackage, type PkgHandle } from './UnionPackage';
+import { RoadBed } from './RoadBed';
 
 /** Live numbers for the optional debug overlay (F3). */
 export interface WorldStats {
@@ -109,6 +110,8 @@ export class WorldManager {
   readonly satellite: SatelliteLayer | null = null;
   /** Shimabari union package (Step SH-2b): roads / water / houses / trees / fields per chunk; builders register here (SH-3..SH-5). */
   readonly unionPackage: UnionPackage | null = null;
+  /** Road embankment of the union (Step SH-3b): raises the terrain under the package roads; null when the package or Config.shimabari.bed.enabled is off. */
+  readonly roadBed: RoadBed | null = null;
   private roadLinesOn = Config.roadLines.startOn;
   private builtTotal = 0;
   private disposedTotal = 0;
@@ -187,6 +190,11 @@ export class WorldManager {
       const pkg = new UnionPackage();
       this.unionPackage = pkg;
       void pkg.load(base);
+      if (Config.shimabari.bed.enabled) { // the ground is raised under the package roads: chunks wait for the package files round them (see stream())
+        const bed = new RoadBed({ has: (cx, cz) => pkg.has(cx, cz), get: (cx, cz) => pkg.get(cx, cz), settled: () => pkg.ready || pkg.failed });
+        this.roadBed = bed;
+        this.terrain.attachBed(bed);
+      }
       pkg.whenReady(() => { for (const c of this.chunks.values()) this.attachPackage(c); }); // chunks built before the manifest arrived
     }
 
@@ -314,7 +322,10 @@ export class WorldManager {
     while (budget > 0 && this.queue.length > 0) {
       const job = this.queue.shift()!;
       // road tiles are loaded on demand: a chunk is built only when the road tiles under it have arrived (so it never misses its roads / trees-off-road)
-      if (rl && !rl.ensure(chunkOriginX(job.cx), chunkOriginZ(job.cz), chunkOriginX(job.cx) + S, chunkOriginZ(job.cz) + S)) { waiting.push(job); continue; }
+      const x0 = chunkOriginX(job.cx), z0 = chunkOriginZ(job.cz);
+      const roadsReady = rl ? rl.ensure(x0, z0, x0 + S, z0 + S) : true;
+      const bedReady = this.roadBed ? this.roadBed.ensure(x0, z0, x0 + S, z0 + S) : true; // the package roads round the chunk (SH-3b); both ensure() calls always run so both start loading
+      if (!roadsReady || !bedReady) { waiting.push(job); continue; }
       budget--;
       this.build(job.cx, job.cz, job.lod);
     }

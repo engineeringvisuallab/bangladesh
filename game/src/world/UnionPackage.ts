@@ -25,7 +25,7 @@ export type PkgCat = (typeof PKG_CATEGORIES)[number];
 /** Common to every feature: `e` = 1 when the value is an ESTIMATE (auto-detected / guessed), absent when measured or confirmed by the user; `i` = optional id for user corrections. */
 interface PkgBase { e?: 0 | 1; i?: string }
 /** Road: centre line `p` = [x0, z0, x1, z1, ...]. k: 0 highway, 1 union / upazila road, 2 village road, 3 footpath / ail. w = width m, h = crown height above the surrounding ground m (rules: SHIMABARI_REF_BN.md 2a), br = 1 bridge. */
-export interface PkgRoad extends PkgBase { k: 0 | 1 | 2 | 3; p: number[]; w?: number; h?: number; br?: 0 | 1; n?: string }
+export interface PkgRoad extends PkgBase { k: 0 | 1 | 2 | 3; p: number[]; w?: number; h?: number; br?: 0 | 1; n?: string; /** crown height scale per point 0..1 (1 = full), fades the embankment out towards the union boundary (SH-3b) */ hs?: number[] }
 /** Water: `p` = ring [x0, z0, ...] for a pond / wide river (area), or a centre line with `w` width for a khal / narrow river. k: 0 river, 1 khal, 2 pukur. d = depth m, bh = bank height above the ground m, line = 1 when `p` is a centre line. */
 export interface PkgWater extends PkgBase { k: 0 | 1 | 2; p: number[]; line?: 0 | 1; w?: number; d?: number; bh?: number }
 /** Building footprint ring `p`. k: 0 kacha (tin / mud), 1 pakka brick, 2 multi-storey, 3 shop, 4 mosque / school / public, 5 shed. f = floors, a = yaw (degrees, optional), pl = plinth: 0 at the nearest road level, 1 on the ground, 2 lower than the highway; ph = plinth height m (overrides). */
@@ -101,6 +101,8 @@ const defaultFetchJson: FetchJson = async (url) => {
 
 export class UnionPackage {
   ready = false;
+  /** True when the manifest could not be loaded (the package stays off for good). */
+  failed = false;
   private files = new Set<string>();
   private baseUrl = '';
   private fetchJson: FetchJson = defaultFetchJson;
@@ -125,6 +127,7 @@ export class UnionPackage {
       for (const f of this.onReady) f();
       this.onReady = [];
     } catch (e) {
+      this.failed = true;
       console.warn('Shimabari package not loaded (nothing extra is built):', e);
     }
   }

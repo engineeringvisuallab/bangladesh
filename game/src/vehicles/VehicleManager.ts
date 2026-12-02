@@ -12,6 +12,7 @@ import { Vehicle, type DriveInput, type Driver, type VehicleDeps } from './Vehic
 import type { VehicleSpec } from './VehicleSpec';
 import { VehicleAudio } from './VehicleAudio';
 import type { AIDriver } from '../traffic/AIDriver';
+import type { Person } from '../people/Person';
 
 export interface VehicleManagerDeps {
   vehicle: VehicleDeps;
@@ -43,6 +44,9 @@ export class VehicleManager {
   private summoned: Vehicle[] = [];
   private boarding: { v: Vehicle; t: number } | null = null;
   private audio = new VehicleAudio();
+
+  /** Set by the Engine: takes a person who was thrown out / pulled out of a vehicle (he is standing at `p.world`) and lets him run away. Without it the person is just removed. */
+  onEject: ((p: Person, panic: boolean) => void) | null = null;
 
   constructor(private d: VehicleManagerDeps) {}
 
@@ -137,7 +141,7 @@ export class VehicleManager {
       if (this.driver) this.exit();
       else {
         const near = this.nearest(4);
-        if (near && Math.abs(near.forwardSpeed) < 2.5 && !this.boarding) {
+        if (near && this.canBoard(near) && !this.boarding) {
           if (near.hasDoor()) {
             near.openDoor(0.9);
             this.boarding = { v: near, t: 0.35 };
@@ -168,7 +172,7 @@ export class VehicleManager {
       if (this.boarding.t <= 0) {
         const v = this.boarding.v;
         this.boarding = null;
-        if (!this.driver && this.vehicles.includes(v) && v.state !== 'wrecked' && Math.abs(v.forwardSpeed) < 2.5) this.enter(v);
+        if (!this.driver && this.vehicles.includes(v) && v.state !== 'wrecked' && this.canBoard(v)) this.enter(v);
       }
     }
     for (const v of [...this.vehicles]) {
@@ -218,7 +222,34 @@ export class VehicleManager {
     return best;
   }
 
+  /** Everybody except the player gets out beside the doors (left side first, the rest on the right) and runs off. */
+  ejectPeople(v: Vehicle, panic = true): void {
+    const people = v.ejectPeople();
+    if (!people.length) return;
+    v.physWorld(this.tmp3);
+    v.forwardVector(this.tmp2);
+    const cx = this.tmp3.x, cz = this.tmp3.z, fx = this.tmp2.x, fz = this.tmp2.z;
+    const o = v.spec.half.x + 1.0;
+    people.forEach((p, i) => {
+      // the driver's door is on the -x side of the body (door = body position - left * o, see doorPosition); passengers alternate, extra ones step along the car
+      const sd = i % 2 === 0 ? 1 : -1;
+      const along = i < 2 ? 0 : (Math.floor(i / 2)) * 0.9 * (i % 4 < 2 ? 1 : -1);
+      p.world.set(cx - fz * o * sd + fx * along, 0, cz + fx * o * sd + fz * along);
+      p.world.y = this.standY(v, p.world.x, p.world.z);
+      p.heading = Math.atan2(-sd * fz, sd * fx); // facing away from the car
+      p.task = 'idle'; p.mode = 'idle'; p.speed = 0;
+      if (this.onEject) this.onEject(p, panic);
+      else { p.model.root.removeFromParent(); p.model.dispose(); }
+    });
+  }
+
+  /** A moving AI car can be taken at walking pace of a slow city car; parked / player cars must be (almost) stopped. */
+  private canBoard(v: Vehicle): boolean {
+    return Math.abs(v.forwardSpeed) < (v.ai ? 7 : 2.5);
+  }
+
   enter(v: Vehicle): void {
+    this.ejectPeople(v, true); // the driver (and passengers) of an AI car are pulled out first
     v.removeDriver();
     v.seatDriver('player');
     v.ai = null;
@@ -262,9 +293,11 @@ export class VehicleManager {
       if (ev.type === 'explode') {
         v.physWorld(this.tmp3);
         if (v.driver === 'player') this.forceExit(v);
+        this.ejectPeople(v, true);
         this.d.vehicle.fx?.explode(this.tmp3, Math.max(4.5, v.spec.half.z * 1.5), v.spec.mass > 5000 ? 110 : 70, ev.byPlayer, v);
       } else if (ev.type === 'totaled' || ev.type === 'fall') {
         if (v.driver === 'player') this.forceExit(v);
+        this.ejectPeople(v, true); // people get out of a wrecked / burning / fallen vehicle
         v.ai = null;
       }
     }

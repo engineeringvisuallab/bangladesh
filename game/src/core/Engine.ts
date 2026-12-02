@@ -290,6 +290,8 @@ export class Engine {
           hasGround: (x, z) => this.world.terrainPhysics.hasColliderAt(x, z),
         });
       }
+      // people pulled out of a car by the player / thrown out by a crash join the walkers (and run off for a few seconds)
+      this.vehicles.onEject = (p, panic) => { if (this.people) this.people.adopt(p, panic); else { p.model.root.removeFromParent(); p.model.dispose(); } };
     }
 
     // --- prototype yard: every EVCity building model standing in a grid ---

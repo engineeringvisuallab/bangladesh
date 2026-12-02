@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { Config } from '../core/Config';
 import type { TerrainGenerator } from '../terrain';
 import { SPECS, type Vehicle, type VehicleManager } from '../vehicles';
-import type { VehicleId } from '../vehicles/VehicleSpec';
+import type { VehicleId, VehicleSpec } from '../vehicles/VehicleSpec';
 import { LaneDriver, type Other } from './LaneDriver';
 import type { RoadGraph } from './RoadGraph';
+import { Person } from '../people/Person';
 
 export interface TrafficDeps {
   vehicles: VehicleManager;
@@ -91,7 +92,9 @@ export class TrafficManager {
       const far = dist > 40;
       if (dist > T.removeDist || (far && (c.offT > 4 || c.flipT > 4 || c.wreckT > 60 || c.ai.stuck > 12)) || (c.ai.deadEnd && dist > 60)) {
         this.cars.splice(i, 1);
+        const folks = c.v.occupants(); // driver + passengers go with the car
         this.d.vehicles.remove(c.v);
+        for (const p of folks) { p.model.root.removeFromParent(); p.model.dispose(); }
       }
     }
 
@@ -99,6 +102,18 @@ export class TrafficManager {
     if (this.spawnT > 0 || this.cars.length >= T.max) return;
     this.spawnT = T.interval;
     this.trySpawn(focus);
+  }
+
+  /** A driver behind the wheel and, by the spec's `pax` range, passengers on the free seats. */
+  private seatPeople(v: Vehicle, spec: VehicleSpec): void {
+    v.seatDriver(new Person());
+    const pax = spec.pax;
+    if (!pax) return;
+    const n = pax[0] + Math.floor(Math.random() * (pax[1] - pax[0] + 1));
+    for (let i = 0; i < n; i++) {
+      const q = new Person();
+      if (!v.seatPassenger(q)) { q.model.dispose(); break; }
+    }
   }
 
   private trySpawn(focus: THREE.Vector3): void {
@@ -124,6 +139,7 @@ export class TrafficManager {
     const brain = new LaneDriver(this.d.graph, spot, dir, CRUISE[id] ?? 1);
     this.tmp.set(x, ter.heightAt(x, z) + 1.4, z);
     const v = this.d.vehicles.spawnAI(spec, this.tmp, Math.atan2(tdx, tdz), brain, PAINTED.has(id) ? PAINT[Math.floor(Math.random() * PAINT.length)] : undefined);
+    this.seatPeople(v, spec);
     this.cars.push({ v, ai: brain, wreckT: 0, offT: 0, flipT: 0 });
   }
 }

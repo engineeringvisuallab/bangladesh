@@ -569,6 +569,15 @@ export class Vehicle implements OrbitTarget {
     this.unseat(p);
   }
 
+  /** Take every person except the player out of the seats (driver first); the caller puts them down beside the doors. */
+  ejectPeople(): Person[] {
+    const out: Person[] = [];
+    if (this.driver && this.driver !== 'player') { const d = this.driver; this.driver = null; this.unseat(d); out.push(d); }
+    for (const p of this.passengers) { this.unseat(p); out.push(p); }
+    this.passengers.length = 0;
+    return out;
+  }
+
   /** Take every passenger out (the seats close up behind them). */
   removePassengers(): Person[] {
     const out = [...this.passengers];

@@ -31,6 +31,8 @@ interface Walker {
   pause: number;
   pauseIn: number;
   deadT: number;
+  /** Seconds he still runs (he was just thrown out / pulled out of a vehicle). */
+  panic: number;
 }
 
 /**
@@ -95,13 +97,29 @@ export class PeopleManager {
     const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
     const side: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
     const p = new Person();
-    const w: Walker = { p, line: spot.line, j: dir > 0 ? spot.i + 1 : spot.i, dir, side, cx: spot.x, cz: spot.z, off: spot.line.halfWidth + 1.3, pause: 0, pauseIn: 6 + Math.random() * 20, deadT: 0 };
+    const w: Walker = { p, line: spot.line, j: dir > 0 ? spot.i + 1 : spot.i, dir, side, cx: spot.x, cz: spot.z, off: spot.line.halfWidth + 1.3, pause: 0, pauseIn: 6 + Math.random() * 20, deadT: 0, panic: 0 };
     this.place(w, dir * spot.dx, dir * spot.dz);
     this.d.terrain.sample(p.world.x, p.world.z, this.sample);
     if (!Number.isNaN(this.sample.water) && this.sample.h < this.sample.water) { p.model.dispose(); return; } // not into a river
     p.world.y = this.sample.h;
     p.task = 'sidewalk';
     this.d.scene.add(p.model.root);
+    this.walkers.push(w);
+    this.onFoot.push(p);
+  }
+
+  /** A person who just left a vehicle (thrown out, or pulled out by the player): he joins the walkers on the nearest road and runs off for a few seconds. */
+  adopt(p: Person, panic: boolean): void {
+    const spot = this.d.graph.nearestSpot(p.world.x, p.world.z, 80);
+    if (!spot) { p.model.root.removeFromParent(); p.model.dispose(); return; } // no road near: he is gone
+    const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+    const side: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+    const w: Walker = { p, line: spot.line, j: dir > 0 ? spot.i + 1 : spot.i, dir, side, cx: spot.x, cz: spot.z, off: spot.line.halfWidth + 1.3, pause: 0, pauseIn: 8 + Math.random() * 20, deadT: 0, panic: panic ? 6 + Math.random() * 4 : 0 };
+    this.place(w, dir * spot.dx, dir * spot.dz);
+    p.task = 'sidewalk';
+    p.vehicle = null;
+    p.model.setSeated(false);
+    if (!p.model.root.parent) this.d.scene.add(p.model.root);
     this.walkers.push(w);
     this.onFoot.push(p);
   }
@@ -117,6 +135,8 @@ export class PeopleManager {
 
   private walk(w: Walker, dt: number): void {
     const p = w.p, L = w.line;
+    if (w.panic > 0) { w.panic -= dt; w.pause = 0; }
+    const run = w.panic > 0;
     if (w.pause > 0) {
       w.pause -= dt;
       p.speed = 0; p.mode = 'idle';
@@ -124,7 +144,8 @@ export class PeopleManager {
     }
     w.pauseIn -= dt;
     if (w.pauseIn <= 0) { w.pause = 3 + Math.random() * 5; w.pauseIn = 15 + Math.random() * 30; }
-    let step = p.pace * dt;
+    const pace = run ? Config.people.run : p.pace;
+    let step = pace * dt;
     for (let n = 0; n < 4 && step > 0; n++) {
       const vx = L.xs[w.j], vz = L.zs[w.j];
       const d = Math.hypot(vx - w.cx, vz - w.cz);
@@ -141,7 +162,7 @@ export class PeopleManager {
         if (w.line !== L) return; // took another road: carry on next frame
       }
     }
-    p.speed = p.pace; p.mode = 'walk';
+    p.speed = pace; p.mode = run ? 'run' : 'walk';
   }
 
   /** At a vertex: carry on, or turn onto a road that joins here (never straight back, never onto a bridge). False = end of the road. */

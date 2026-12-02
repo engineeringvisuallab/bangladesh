@@ -34,7 +34,7 @@ const u = deck.u;
 // ---- the baked file
 const dk = deck.decks.map((d) => {
   let x = 0, z = 0, y = 0;
-  return { n: d.n, hw: d.hw, r: d.r === 1, xs: d.x.map((v) => (x += v) * u), zs: d.z.map((v) => (z += v) * u), ys: d.y.map((v) => (y += v) * u) };
+  return { n: d.n, hw: d.hw, r: d.r === 1, t: d.t ?? 0, D: deck.designs?.[String(d.t ?? 0)] ?? deck.design, j: d.j ?? [0, 0], xs: d.x.map((v) => (x += v) * u), zs: d.z.map((v) => (z += v) * u), ys: d.y.map((v) => (y += v) * u) };
 });
 ok(dk.length >= 2, `${dk.length} carriageway decks in the file (${dk.map((d) => d.n).join(' / ')})`);
 const mains = dk.filter((d) => !d.r), ramps = dk.filter((d) => d.r);
@@ -46,19 +46,20 @@ for (const d of mains) {
     gap = Math.max(gap, Math.abs(s - 8)); grade = Math.max(grade, Math.abs(d.ys[i] - d.ys[i - 1]) / s);
   }
   // the two end ramps come down to the ground road on purpose: the clear height is checked on the level part (a ramp that starts under the DEM ground is that much longer)
-  const rampLen = (i: number): number => Math.ceil(((D.deck + Math.max(0, ground(d.xs[i], d.zs[i]) - d.ys[i])) / D.ramp + 40) / 8);
-  const rampA = rampLen(0), rampB = rampLen(d.xs.length - 1);
+  const DD = d.D; // step 5: the design of this deck's type (expressway / flyover); a mid-air junction end has no ramp
+  const rampLen = (i: number): number => Math.ceil(((DD.deck + Math.max(0, ground(d.xs[i], d.zs[i]) - d.ys[i])) / DD.ramp + 40) / 8);
+  const rampA = d.j[0] ? 0 : rampLen(0), rampB = d.j[1] ? 0 : rampLen(d.xs.length - 1);
   for (let i = 0; i < d.xs.length; i++) {
     const g = ground(d.xs[i], d.zs[i]);
     mx = Math.max(mx, d.ys[i] - g);
-    if (i >= rampA && i < d.xs.length - rampB) clear = Math.min(clear, d.ys[i] - D.thick - g); else low++;
+    if (i >= rampA && i < d.xs.length - rampB) clear = Math.min(clear, d.ys[i] - DD.thick - g); else low++;
   }
   ok(gap < 0.8, `${d.n}: pieces about 8 m (worst ${gap.toFixed(2)} m off), ${(d.xs.length * 8 / 1000).toFixed(1)} km`);
-  ok(grade <= D.ramp * 1.02, `${d.n}: steepest piece ${(grade * 100).toFixed(2)} % (design ramp ${D.ramp * 100} % = 1:${(1 / D.ramp).toFixed(0)})`);
-  ok(clear >= D.clear - 0.1, `${d.n}: clear height under the deck >= ${D.clear} m over the ground (${clear.toFixed(1)} m), highest ${mx.toFixed(1)} m over the ground`);
+  ok(grade <= DD.ramp * 1.02, `${d.n}: steepest piece ${(grade * 100).toFixed(2)} % (design ramp ${DD.ramp * 100} % = 1:${(1 / DD.ramp).toFixed(0)})`);
+  ok(clear >= DD.clear - 0.1 || clear === Infinity, `${d.n}: clear height under the deck >= ${DD.clear} m over the ground (${clear.toFixed(1)} m), highest ${mx.toFixed(1)} m over the ground`);
   const g0 = ground(d.xs[0], d.zs[0]), g1 = ground(d.xs[d.xs.length - 1], d.zs[d.zs.length - 1]);
-  ok(Math.abs(d.ys[0] - g0) < 6 && Math.abs(d.ys[d.ys.length - 1] - g1) < 6, `${d.n}: both ends meet the ground road crown (deck minus DEM ground: ${(d.ys[0] - g0).toFixed(2)} / ${(d.ys[d.ys.length - 1] - g1).toFixed(2)} m; negative = the road is in a cutting)`);
-  ok(low > 0, `${d.n}: ${low} points in the two end ramps (about ${(D.deck / D.ramp).toFixed(0)} m each)`);
+  ok((d.j[0] === 1 || Math.abs(d.ys[0] - g0) < 6) && (d.j[1] === 1 || Math.abs(d.ys[d.ys.length - 1] - g1) < 6), `${d.n}: both ends meet the ground road crown or a mid-air junction (deck minus DEM ground: ${(d.ys[0] - g0).toFixed(2)} / ${(d.ys[d.ys.length - 1] - g1).toFixed(2)} m, junction ${d.j.join('/')}; negative = the road is in a cutting)`);
+  ok(low > 0 || (d.j[0] === 1 && d.j[1] === 1), `${d.n}: ${low} points in the end ramps (about ${(DD.deck / DD.ramp).toFixed(0)} m each)`);
 }
 // ---- RC-3b step 3: ramps join the main deck (grade <= 4 %, no height jump at the junction, both ends on the ground)
 for (const d of ramps) {
@@ -80,6 +81,17 @@ for (const d of ramps) {
   const gEnd = ground(d.xs[d.xs.length - 1], d.zs[d.zs.length - 1]), yEnd = d.ys[d.ys.length - 1];
   ok(yEnd - gEnd > -0.2 && yEnd - gEnd < 1.2, `${d.n}: the ground end meets the ground road (${(yEnd - gEnd).toFixed(2)} m over the DEM ground)`);
   ok(under > -0.3, `${d.n}: the ramp never goes under the DEM ground (lowest ${under.toFixed(2)} m over it)`);
+}
+// ---- RC-3b step 5: flyovers (type 1) in the same file, own slab; a deck that crosses another deck (not a same-level junction) leaves clear + slab under it
+const flys = mains.filter((d) => d.t === 1);
+ok(flys.length >= 20, `${flys.length} flyover decks (type 1) in the file, slab ${deck.designs?.['1']?.thick ?? '?'} m, deck ${deck.designs?.['1']?.deck ?? '?'} m over the ground`);
+ok(deck.decks.filter((d) => d.t === 1).every((d) => d.th === deck.designs?.['1']?.thick), 'every flyover deck carries its own slab depth (th)');
+const at = (m: typeof dk[number], x: number, z: number): { q: number; y: number } => { let q = Infinity, y = 0; for (let i = 0; i < m.xs.length; i++) { const e = Math.hypot(m.xs[i] - x, m.zs[i] - z); if (e < q) { q = e; y = m.ys[i]; } } return { q, y }; };
+for (const [x, z, a_, b_] of [[89729, -102600, 'Dhaka Elevated', 'Mohakhali'], [89424, -101015, 'Dhaka Elevated', 'Tejgaon Link'], [92300, -107727, 'Dhaka Elevated', 'Kuril']] as [number, number, string, string][]) {
+  const up = mains.filter((d) => d.n.startsWith(a_)).map((d) => at(d, x, z)).sort((p, q) => p.q - q.q)[0];
+  const lo = mains.filter((d) => d.n.startsWith(b_)).map((d) => at(d, x, z)).sort((p, q) => p.q - q.q)[0];
+  const need = deck.design.clear + deck.design.thick;
+  ok(!!up && !!lo && up.q < 15 && lo.q < 15 && up.y - lo.y >= need - 0.15, `${a_} crosses over ${b_} near x ${x} z ${z}: ${up ? (up.y - lo.y).toFixed(1) : '?'} m between the deck tops (>= clear ${deck.design.clear} + slab ${deck.design.thick})`);
 }
 ok(deck.piers.length > 100, `${deck.piers.length} piers (median ${deck.piers.filter((p) => p[5] === 1).length})`);
 let pBad = 0;
@@ -153,5 +165,13 @@ const ball2 = physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTransla
 physics.world.createCollider(R.ColliderDesc.ball(0.3), ball2);
 for (let i = 0; i < 120; i++) physics.step();
 ok(ball2.translation().y > ground(pr.x, pr.z) + 1, `a ball released next to a pier does not fall through the column (y ${ball2.translation().y.toFixed(2)}, ground ${ground(pr.x, pr.z).toFixed(2)})`);
+// step 5: a ball dropped on a flyover deck (Mohakhali Flyover, mid point) rests on it
+const fo = flys.find((d) => d.n.startsWith('Mohakhali')) ?? flys[0];
+const fi = Math.floor(fo.xs.length / 2), fx = fo.xs[fi], fz = fo.zs[fi], fy = fo.ys[fi];
+bp.update(1, fx, fz);
+const ball3 = physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(fx, fy + 3, fz));
+physics.world.createCollider(R.ColliderDesc.ball(0.4), ball3);
+for (let i = 0; i < 180; i++) physics.step();
+ok(Math.abs(ball3.translation().y - (fy + 0.4)) < 0.2, `a ball dropped on ${fo.n} rests on its deck (y ${ball3.translation().y.toFixed(2)}, deck ${fy.toFixed(2)}, ground ${ground(fx, fz).toFixed(2)})`);
 console.log(fails ? `${fails} FAILED` : 'ALL OK');
 process.exit(fails ? 1 : 0);

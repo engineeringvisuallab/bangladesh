@@ -1,23 +1,79 @@
-# RC-3b elevated deck report (type 0 = expressway, ESTIMATES e:1)
+# RC-3b elevated deck report (types 0 = expressway, 1 = flyover, ESTIMATES e:1)
 
-- Mawa-Bhanga Expressway chain 7.73 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 6.4..15.8 m, ground 1.0..6.9 m, max height over DEM ground 9.2 m, river 26 %, least gap under the deck over the river 7.4 m
-- Mawa-Bhanga Expressway chain 7.76 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 6.8..15.8 m, ground 1.0..6.9 m, max height over DEM ground 9.2 m, river 26 %, least gap under the deck over the river 7.4 m
-- Dhaka Elevated Expressway chain 11.91 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 7.6..21.9 m, ground 6.7..13.1 m, max height over DEM ground 9.3 m, river 0 %
-- Dhaka Elevated Expressway chain 9.97 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 7.7..21.9 m, ground 6.8..13.1 m, max height over DEM ground 9.2 m, river 0 %
-- Dhaka-Mawa Expressway chain 1.82 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 7.9..17.3 m, ground 2.6..8.3 m, max height over DEM ground 10.3 m, river 8 %, least gap under the deck over the river 7.0 m
-- Dhaka-Mawa Expressway chain 1.82 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 7.9..17.3 m, ground 2.6..8.3 m, max height over DEM ground 10.3 m, river 7 %, least gap under the deck over the river 7.1 m
-- Bahaddarhat Elevatedway chain 3.62 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 8.8..30.1 m, ground 8.4..24.2 m, max height over DEM ground 9.8 m, river 0 %
-- Bahaddarhat Elevatedway chain 3.70 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 8.8..30.1 m, ground 8.2..24.2 m, max height over DEM ground 9.8 m, river 0 %
-- Dewanhat Elevatedway chain 1.06 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 12.8..24.4 m, ground 12.5..16.5 m, max height over DEM ground 9.6 m, river 0 %, single two-way line
-- Bahaddarhat Elevatedway chain 1.39 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 5.5..15.9 m, ground 5.0..7.6 m, max height over DEM ground 9.0 m, river 0 %
-- Bahaddarhat Elevatedway chain 1.40 km, lanes 2, hw 4.65 m, max grade 4.00 % (limit 4.0 %), deck 5.5..16.0 m, ground 5.0..7.6 m, max height over DEM ground 9.0 m, river 0 %
+- Dhaka Elevated Expressway chain 11.91 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 7.6..26.5 m, ground 6.7..13.1 m, max height over DEM ground 14.3 m, river 0 %
+- Dhaka Elevated Expressway chain 9.97 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 7.7..25.7 m, ground 6.8..13.1 m, max height over DEM ground 14.3 m, river 0 %
+- Mawa-Bhanga Expressway chain 7.76 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 6.8..15.8 m, ground 1.0..6.9 m, max height over DEM ground 9.2 m, river 26 %, least gap under the deck over the river 7.4 m
+- Mawa-Bhanga Expressway chain 7.73 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 6.4..15.8 m, ground 1.0..6.9 m, max height over DEM ground 9.2 m, river 26 %, least gap under the deck over the river 7.4 m
+- Bahaddarhat Elevatedway chain 3.70 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 8.8..30.1 m, ground 8.2..24.2 m, max height over DEM ground 9.8 m, river 0 %
+- Bahaddarhat Elevatedway chain 3.62 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 8.8..30.1 m, ground 8.4..24.2 m, max height over DEM ground 9.8 m, river 0 %
+- Dhaka-Mawa Expressway chain 1.82 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 7.9..17.3 m, ground 2.6..8.3 m, max height over DEM ground 10.3 m, river 7 %, least gap under the deck over the river 7.1 m
+- Dhaka-Mawa Expressway chain 1.82 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 7.9..17.3 m, ground 2.6..8.3 m, max height over DEM ground 10.3 m, river 8 %, least gap under the deck over the river 7.0 m
+- Bahaddarhat Elevatedway chain 1.40 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 5.5..16.0 m, ground 5.0..7.6 m, max height over DEM ground 9.0 m, river 0 %
+- Bahaddarhat Elevatedway chain 1.39 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 5.5..15.9 m, ground 5.0..7.6 m, max height over DEM ground 9.0 m, river 0 %
+- Dewanhat Elevatedway chain 1.06 km, lanes 2, hw 4.65 m, max grade 3.94 % (limit 4.0 %), deck 12.8..24.4 m, ground 12.5..16.5 m, max height over DEM ground 9.6 m, river 0 %, single two-way line
+- Mayor Mohammad Hanif Flyover chain 4.33 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..19.8 m, ground 8.5..12.9 m, max height over DEM ground 8.5 m, river 0 %
+- Mayor Mohammad Hanif Flyover chain 3.13 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..19.2 m, ground 8.5..12.3 m, max height over DEM ground 7.9 m, river 0 %
+- Moghbazar-Mouchak Flyover chain 2.26 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.9..19.7 m, ground 11.5..12.8 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+- Konabari Flyover chain 2.15 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.4..19.3 m, ground 7.4..12.5 m, max height over DEM ground 7.4 m, river 0 %
+- Konabari Flyover chain 2.15 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.5..19.4 m, ground 7.5..12.5 m, max height over DEM ground 7.4 m, river 0 %
+- Kalshi Flyover chain 1.91 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.1..15.0 m, ground 4.6..8.2 m, max height over DEM ground 7.9 m, river 0 %
+- Moghbazar-Mouchak Flyover chain 1.73 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.7..19.1 m, ground 11.2..12.2 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Kalshi Flyover chain 1.58 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.2..15.2 m, ground 4.6..8.4 m, max height over DEM ground 7.4 m, river 0 %
+- Mayor Mohammad Hanif Flyover chain 1.43 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 13.2..19.8 m, ground 11.9..12.8 m, max height over DEM ground 7.1 m, river 0 %
+- Shahid Tajuddin Ahmad Avenue flyover chain 1.40 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.4..19.5 m, ground 8.6..12.8 m, max height over DEM ground 8.0 m, river 0 %
+- Bhulta Flyover chain 1.30 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.8..12.6 m, ground 4.6..5.7 m, max height over DEM ground 7.1 m, river 0 %
+- Bhulta Flyover chain 1.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.9..12.6 m, ground 4.6..5.7 m, max height over DEM ground 7.0 m, river 0 %
+- Mirpur-Banani Flyover chain 1.28 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..16.9 m, ground 8.5..9.9 m, max height over DEM ground 7.1 m, river 0 %
+- Mirpur-Banani Flyover chain 1.24 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..16.9 m, ground 8.6..9.9 m, max height over DEM ground 7.1 m, river 0 %
+- Mohakhali Flyover chain 1.23 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.9..18.9 m, ground 11.4..12.0 m, max height over DEM ground 7.1 m, river 0 %
+- Mohakhali Flyover chain 1.22 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.9..18.9 m, ground 11.4..12.0 m, max height over DEM ground 7.1 m, river 0 %
+- Khilgaon Flyover Loop chain 1.05 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.6..18.3 m, ground 10.1..11.4 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Shahid Tajuddin Ahmad Avenue Flyover chain 1.04 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.7..19.5 m, ground 8.6..12.8 m, max height over DEM ground 7.9 m, river 0 %
+- Khilgaon Flyover chain 0.95 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.6..18.3 m, ground 10.1..11.4 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Malibagh Mouchak Flyover chain 0.83 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.9..19.7 m, ground 12.3..12.7 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+- Bhulta Flyover chain 0.81 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.0..12.3 m, ground 4.7..5.4 m, max height over DEM ground 7.0 m, river 0 %
+- Bhulta Flyover chain 0.81 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 6.0..12.3 m, ground 4.7..5.4 m, max height over DEM ground 7.0 m, river 0 %
+- Moghbazar-Mouchak Flyover chain 0.78 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.3..19.3 m, ground 11.8..12.4 m, max height over DEM ground 7.0 m, river 0 %
+- Moghbazar-Mouchak Flyover chain 0.75 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.0..19.2 m, ground 11.4..12.2 m, max height over DEM ground 7.0 m, river 0 %
+- Tejgaon Link Flyover chain 0.69 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 12.3..19.3 m, ground 11.8..12.4 m, max height over DEM ground 7.0 m, river 0 %
+- Tejgaon Link Flyover chain 0.69 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.3..19.3 m, ground 11.8..12.4 m, max height over DEM ground 7.0 m, river 0 %
+- Hatirjheel-Karwanbazar Flyover chain 0.66 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.1..16.4 m, ground 8.6..9.6 m, max height over DEM ground 7.8 m, river 0 %, single two-way line
+- Kalshi Flyover chain 0.65 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 5.6..16.8 m, ground 4.7..10.7 m, max height over DEM ground 8.0 m, river 0 %, single two-way line
+- Kuril Flyover chain 0.65 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 8.1..14.8 m, ground 7.6..7.9 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Mirpur-Banani Flyover chain 0.63 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.3..16.9 m, ground 9.8..9.9 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Khilgaon Flyover Loop chain 0.62 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.8..22.7 m, ground 10.2..11.1 m, max height over DEM ground 12.5 m, river 0 %, single two-way line
+- Moghbazar Mouchak Flyover chain 0.57 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.7..19.2 m, ground 12.0..12.3 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Mayor Mohammad Hanif Flyover chain 0.54 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.6..17.1 m, ground 9.9..10.2 m, max height over DEM ground 7.1 m, river 0 %
+- Kharajora Flyover chain 0.53 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.1..14.1 m, ground 6.4..7.5 m, max height over DEM ground 7.1 m, river 0 %
+- Kharajora Flyover chain 0.53 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 11.1..14.1 m, ground 6.4..7.5 m, max height over DEM ground 7.1 m, river 0 %
+- Mayor Mohammad Hanif Flyover chain 0.52 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.2..17.1 m, ground 9.7..10.1 m, max height over DEM ground 7.0 m, river 0 %
+- Khilgaon Flyover chain 0.52 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.8..18.4 m, ground 11.0..11.5 m, max height over DEM ground 7.2 m, river 0 %
+- Khilgaon Flyover chain 0.52 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.8..18.4 m, ground 10.9..11.5 m, max height over DEM ground 7.2 m, river 0 %
+- Kuril Flyover chain 0.47 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 8.7..15.0 m, ground 7.9..8.3 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+- U-Loop chain 0.46 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..15.8 m, ground 8.5..8.9 m, max height over DEM ground 6.8 m, river 0 %, single two-way line
+- Mirpur-Banani Flyover chain 0.43 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.0..16.9 m, ground 9.5..9.9 m, max height over DEM ground 7.0 m, river 0 %, single two-way line
+- Shahid Ahsan Ullah Master Flyover chain 0.40 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.6..16.2 m, ground 9.2..9.3 m, max height over DEM ground 6.9 m, river 0 %, single two-way line
+- Mayor Mohammad Hanif Flyover chain 0.39 km, lanes 2, hw 4.25 m, max grade 2.59 % (limit 4.0 %), deck 19.0..19.3 m, ground 11.9..12.3 m, max height over DEM ground 7.1 m, river 0 %
+- Mayor Mohammad Hanif Flyover chain 0.38 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 10.3..16.8 m, ground 9.8..10.1 m, max height over DEM ground 6.9 m, river 0 %
+- Banasree-Hatirjheel U Loop chain 0.36 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 8.2..14.6 m, ground 7.6..8.8 m, max height over DEM ground 6.0 m, river 0 %, single two-way line
+- Dewanhat Overpass chain 0.35 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 14.1..21.5 m, ground 13.4..16.7 m, max height over DEM ground 7.5 m, river 0 %
+- Dewanhat Overpass chain 0.35 km, lanes 4, hw 7.90 m, max grade 3.94 % (limit 4.0 %), deck 13.8..19.9 m, ground 13.3..16.7 m, max height over DEM ground 6.2 m, river 0 %
+- Khilgaon Flyover Loop chain 0.34 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 11.9..18.3 m, ground 11.1..11.4 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
+- Kalshi Flyover chain 0.32 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.0..15.4 m, ground 7.7..8.5 m, max height over DEM ground 7.7 m, river 0 %
+- Moghbazar-Mouchak Flyover chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.7..19.1 m, ground 12.0..12.2 m, max height over DEM ground 7.0 m, river 0 %
+- Moghbazar-Mouchak Flyover chain 0.29 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 12.7..19.1 m, ground 12.0..12.2 m, max height over DEM ground 7.0 m, river 0 %
+- Kalshi Flyover chain 0.28 km, lanes 2, hw 4.25 m, max grade 1.73 % (limit 4.0 %), deck 14.8..15.0 m, ground 7.8..8.1 m, max height over DEM ground 7.2 m, river 0 %
+- Shahid Ahsan Ullah Master Flyover chain 0.19 km, lanes 2, hw 4.25 m, max grade 3.94 % (limit 4.0 %), deck 9.6..12.7 m, ground 9.1..9.2 m, max height over DEM ground 3.5 m, river 0 %, single two-way line
+- Kuril Flyover chain 0.19 km, lanes 1, hw 2.42 m, max grade 3.94 % (limit 4.0 %), deck 7.9..11.1 m, ground 7.5..7.6 m, max height over DEM ground 3.6 m, river 0 %, single two-way line
+- Shahid Tajuddin Ahmad Avenue Flyover chain 0.16 km, lanes 2, hw 4.25 m, max grade 0.98 % (limit 4.0 %), deck 19.3..19.4 m, ground 12.3..12.4 m, max height over DEM ground 7.1 m, river 0 %, single two-way line
 - Dhaka Elevated Expressway (ramp): original chain 1223 m, cut 73 m at the nose (lateral gap there 7.0 m), ramp 1150 m, lanes 1, hw 2.83 m, starts on Dhaka Elevated Expressway at y 21.22 m, ends y 14.06 m (ground 13.6 m), max grade 3.94 % (limit 4.0 %)
 - Dhaka Elevated Expressway (ramp): original chain 1200 m, cut 72 m at the nose (lateral gap there 7.0 m), ramp 1128 m, lanes 1, hw 2.83 m, starts on Dhaka Elevated Expressway at y 20.98 m, ends y 12.66 m (ground 12.3 m), max grade 3.94 % (limit 4.0 %)
+- Dhaka Elevated Expressway (ramp): original chain 280 m, cut 26 m at the nose (lateral gap there 4.9 m), ramp 254 m, lanes 1, hw 2.83 m, starts on Tejgaon Link Flyover at y 19.20 m, ends y 12.76 m (ground 12.3 m), max grade 3.94 % (limit 4.0 %)
 - Bahaddarhat Elevatedway (ramp): original chain 304 m, cut 14 m at the nose (lateral gap there 7.1 m), ramp 290 m, lanes 1, hw 2.83 m, starts on Bahaddarhat Elevatedway at y 15.61 m, ends y 6.66 m (ground 6.2 m), max grade 3.94 % (limit 4.0 %)
 - Bahaddarhat Elevatedway (ramp): original chain 287 m, cut 14 m at the nose (lateral gap there 7.2 m), ramp 273 m, lanes 1, hw 2.83 m, starts on Bahaddarhat Elevatedway at y 15.53 m, ends y 6.66 m (ground 6.2 m), max grade 3.94 % (limit 4.0 %)
 
-piers 911 (median 681, single 230)
-ramps 4 = 2842 m; short chains left on the ground (no end on an elevated deck): 16 = 8790 m
+piers 1928 (median 1417, single 511)
+ramps 5 = 3096 m; short chains left on the ground (no end on an elevated deck): 18 = 8781 m
   - ground chain Mawa-Bhanga Expressway 699 m
   - ground chain Mawa-Bhanga Expressway 705 m
   - ground chain Mawa-Bhanga Expressway 454 m
@@ -30,9 +86,43 @@ ramps 4 = 2842 m; short chains left on the ground (no end on an elevated deck): 
   - ground chain Dhaka-Mawa Expressway 604 m
   - ground chain Dhaka-Mawa Expressway 101 m
   - ground chain Dhaka Elevated Expressway 581 m
-  - ground chain Dhaka Elevated Expressway 280 m
+  - ground chain Mayor Mohammad Hanif Flyover 59 m
+  - ground chain Mayor Mohammad Hanif Flyover 139 m
+  - ground chain Banasree-Hatirjheel U Loop 73 m
   - ground chain Dewanhat Elevatedway 43 m
   - ground chain Mawa-Bhanga Expressway 1128 m
   - ground chain Mawa-Bhanga Expressway 1003 m
 - NOTE Bahaddarhat Elevatedway chain 3.62 km start: profile crown 24.8 m is 16.4 m over the DEM ground (design never goes over 10 m); used DEM + 0.4 m
 - NOTE Bahaddarhat Elevatedway chain 1.39 km end: the ground road crown is 2.1 m under the DEM ground (ground road in a cutting; the profile is not changed because the ground is not flat there)
+- NOTE Kalshi Flyover chain 1.58 km start: the ground road crown is 2.5 m under the DEM ground (ground road in a cutting; the profile is not changed because the ground is not flat there)
+- NOTE Mayor Mohammad Hanif Flyover chain 1.43 km end: mid-air junction on Mayor Mohammad Hanif Flyover (0.6 m away), ends at its height 19.00 m
+- NOTE Malibagh Mouchak Flyover chain 0.83 km start: mid-air junction on Moghbazar-Mouchak Flyover (3.2 m away), starts at its height 19.59 m
+- NOTE Moghbazar-Mouchak Flyover chain 0.75 km start: mid-air junction on Moghbazar-Mouchak Flyover (0.1 m away), starts at its height 19.22 m
+- NOTE Hatirjheel-Karwanbazar Flyover chain 0.66 km start: mid-air junction on Shahid Tajuddin Ahmad Avenue flyover (1.3 m away), starts at its height 16.44 m
+- NOTE Mirpur-Banani Flyover chain 0.63 km end: mid-air junction on Mirpur-Banani Flyover (0.8 m away), ends at its height 16.86 m
+- NOTE Khilgaon Flyover Loop chain 0.62 km start: mid-air junction on Khilgaon Flyover Loop (0.9 m away), starts at its height 17.56 m
+- NOTE Moghbazar Mouchak Flyover chain 0.57 km start: mid-air junction on Moghbazar-Mouchak Flyover (1.1 m away), starts at its height 19.03 m
+- NOTE Mayor Mohammad Hanif Flyover chain 0.54 km start: mid-air junction on Mayor Mohammad Hanif Flyover (0.2 m away), starts at its height 16.91 m
+- NOTE Mayor Mohammad Hanif Flyover chain 0.52 km end: mid-air junction on Mayor Mohammad Hanif Flyover (0.5 m away), ends at its height 17.14 m
+- NOTE Khilgaon Flyover chain 0.52 km end: mid-air junction on Khilgaon Flyover (1.3 m away), ends at its height 18.01 m
+- NOTE Khilgaon Flyover chain 0.52 km start: mid-air junction on Khilgaon Flyover (0.7 m away), starts at its height 17.95 m
+- NOTE Mirpur-Banani Flyover chain 0.43 km start: mid-air junction on Mirpur-Banani Flyover (0.7 m away), starts at its height 16.88 m
+- NOTE Mayor Mohammad Hanif Flyover chain 0.39 km start: mid-air junction on Mayor Mohammad Hanif Flyover (0.9 m away), starts at its height 19.05 m
+- NOTE Mayor Mohammad Hanif Flyover chain 0.39 km end: mid-air junction on Mayor Mohammad Hanif Flyover (4.3 m away), ends at its height 19.28 m
+- NOTE Dewanhat Overpass chain 0.35 km start: the ground road crown is 2.9 m under the DEM ground (ground road in a cutting; the profile is not changed because the ground is not flat there)
+- NOTE Khilgaon Flyover Loop chain 0.34 km end: mid-air junction on Khilgaon Flyover Loop (1.0 m away), ends at its height 18.08 m
+- NOTE Kalshi Flyover chain 0.32 km start: mid-air junction on Kalshi Flyover (2.0 m away), starts at its height 15.38 m
+- NOTE Moghbazar-Mouchak Flyover chain 0.29 km start: mid-air junction on Moghbazar-Mouchak Flyover (0.9 m away), starts at its height 19.03 m
+- NOTE Moghbazar-Mouchak Flyover chain 0.29 km end: mid-air junction on Moghbazar-Mouchak Flyover (0.4 m away), ends at its height 19.04 m
+- NOTE Kalshi Flyover chain 0.28 km start: mid-air junction on Kalshi Flyover (2.7 m away), starts at its height 14.97 m
+- NOTE Kalshi Flyover chain 0.28 km end: mid-air junction on Kalshi Flyover (1.1 m away), ends at its height 14.84 m
+- NOTE Shahid Tajuddin Ahmad Avenue Flyover chain 0.16 km start: mid-air junction on Shahid Tajuddin Ahmad Avenue Flyover (0.3 m away), starts at its height 19.41 m
+- NOTE Shahid Tajuddin Ahmad Avenue Flyover chain 0.16 km end: mid-air junction on Malibagh Mouchak Flyover (1.7 m away), ends at its height 19.38 m
+- NOTE Dhaka Elevated Expressway raised over Mohakhali Flyover near x 89729 z -102600 (gap was 2.0 m, needs 7.2 m: clear + slab)
+- NOTE Dhaka Elevated Expressway raised over Tejgaon Link Flyover near x 89424 z -101015 (gap was 2.0 m, needs 7.2 m: clear + slab)
+- NOTE Dhaka Elevated Expressway raised over Kuril Flyover near x 92300 z -107727 (gap was 5.5 m, needs 7.2 m: clear + slab)
+- NOTE Mayor Mohammad Hanif Flyover raised over Mayor Mohammad Hanif Flyover near x 92708 z -95234 (gap was 5.4 m, needs 6.8 m: clear + slab)
+- NOTE Mayor Mohammad Hanif Flyover raised over Mayor Mohammad Hanif Flyover near x 92694 z -95256 (gap was 6.5 m, needs 6.8 m: clear + slab)
+- NOTE Khilgaon Flyover Loop raised over Khilgaon Flyover Loop near x 92629 z -98361 (gap was 1.7 m, needs 6.8 m: clear + slab)
+- NOTE Khilgaon Flyover Loop raised over Khilgaon Flyover near x 92617 z -98350 (gap was 2.0 m, needs 6.8 m: clear + slab)
+- NOTE Mayor Mohammad Hanif Flyover short chain 139 m: too short to come down at 1:25 (2.8 m in 70 m) and its other end is on no deck, stays a ground road

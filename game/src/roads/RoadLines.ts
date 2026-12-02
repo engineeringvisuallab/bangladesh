@@ -25,7 +25,9 @@ export interface RoadProfileSource { tiles: Set<string>; load(key: string): Prom
 export interface ElevatedDeckFile {
   v: number; u: number; e?: number;
   design: { deck: number; thick: number; ramp: number; clear: number; pierStep: number; shoulder: number };
-  decks: { s: number; n: string; hw: number; cw: number; div: number; /** 1 = ramp / slip road deck that leaves a main deck (step 3), 0 / absent = main carriageway */ r?: number; x: number[]; z: number[]; y: number[] }[];
+  /** RC-3b step 5: one design per type (0 expressway, 1 flyover ...); `design` = the first type (old files). */
+  designs?: Record<string, { deck: number; thick: number; ramp: number; clear: number; pierStep: number; shoulder: number }>;
+  decks: { s: number; n: string; /** type (0 expressway, 1 flyover, 2 viaduct) */ t?: number; /** slab depth of this deck's type (m); absent = design.thick */ th?: number; /** ends on a mid-air junction [start, end] */ j?: number[]; hw: number; cw: number; div: number; /** 1 = ramp / slip road deck that leaves a main deck (step 3), 0 / absent = main carriageway */ r?: number; x: number[]; z: number[]; y: number[] }[];
   piers: number[][];
   lines: Record<string, number[]>;
 }
@@ -208,7 +210,7 @@ export class RoadLines {
           if (i > a) dl += Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
         }
         const m = dk.hw + 2;
-        this.bridges.push({ line: -1, cls: 0, hw: dk.hw, cw: dk.cw, div: dk.div === 1, d0, d1: d0 + dl, pts, minX: minX - m, maxX: maxX + m, minZ: minZ - m, maxZ: maxZ + m, elev: true, thick: D.thick, rail: O.rail, railW: O.railW });
+        this.bridges.push({ line: -1, cls: 0, hw: dk.hw, cw: dk.cw, div: dk.div === 1, d0, d1: d0 + dl, pts, minX: minX - m, maxX: maxX + m, minZ: minZ - m, maxZ: maxZ + m, elev: true, thick: dk.th ?? D.thick, rail: O.rail, railW: O.railW });
         d0 += dl;
       }
       if (this.bed) { // end ramps (and any other low part) stand on an embankment, crown a little under the deck top so the asphalt does not fight the terrain

@@ -120,3 +120,43 @@ Joma: main deck 52.2 km, ramp 2.8 km, pillar 911 (median 681).
 2. Bahaddarhat: x 234658 z 55694 (pahari), deck pahar er upor 9 m thake? Ramp x 235967 z 55382.
 3. Dewanhat x 233883 z 59070: ek deck, majhe pillar.
 4. F12 Console error, FPS (deck onek beshi).
+
+---
+
+# RC-3b step 5 - flyover (type 1) game e (v0.49)
+
+## User er kotha
+"ok pending kaj ta ses koro. shimabari er kaj r hboe na." -> handoff er next step = RC-3b step 5 flyover. Shimabari (SH-1b / SH-4 / SH-5) bad.
+
+## Ki holo
+- Flyover ar expressway **ek file e**: `make_elevated_deck.py run game\public\data --type 0,1 --name ''` (bat updated). Prottek deck e notun field: `t` (type), `th` (slab motay), `j` ([shuru, shesh] mid-air junction kina). File e `designs` (type onujayi design). Game: `RoadLines.buildElevated` ekhon deck er nijer `th` nay (flyover 1.2 m, expressway 1.6 m).
+- **Mid-air junction:** boro / type 0 structure age bana hoy. Jei chain er prant onno deck er UPOR (tar half width er moddhe, jomi theke >= 2.5 m uchu) shesh hoy, se oi deck er height e shuru / shesh hoy (ager moto mati te neme ashe na). 19 ta flyover deck e eta holo (Moghbazar-Mouchak, Mayor Hanif, Khilgaon loop, Mirpur-Banani, Kalshi, Tajuddin Avenue ...).
+- **Deck er upor deck (crossing):** duto deck jodi ek-ta arekta ke kate (kon > ~32 deg) ar height e 1 m er beshi tofat kintu clear + slab er kom, upor er deck ta uchu kora hoy (1:25 er kom grade e "cone"). Fixed prant (junction) kokhono nara hoy na. Holo: Dhaka Elevated Expressway Mohakhali Flyover (age 2.0 m tofat), Tejgaon Link (2.0 m), Kuril (5.5 m) er upor uthlo (ekhon >= 7.2 m); Mayor Hanif nijer loop er upor; Khilgaon loop.
+- Choto chain jeta 1:25 e namte pare na: onno prant onno deck e thakle **connector** (duto deck er majhe sojasuji), na hole ground road thake (Mayor Hanif er 139 m piece).
+- Pier jora naam diye, ekhon choto/boro hater, `-` / space alada hole-o ek (Moghbazar-Mouchak = Moghbazar Mouchak).
+- Curve / loop e chord arc er cheye choto, tai grade chord e-o clamp (1:25 er niche).
+
+## Songkha (e:1)
+| Ki | Man |
+|---|---|
+| Flyover | 21 naam, 55 deck, 50.6 km, deck jomi theke 7 m, slab 1.2 m, pier 25 m por por, ramp 1:25 |
+| Joma pier | 1928 (median 1417) |
+| Ramp | 5 (3.1 km); notun: Dhaka Elevated er 280 m piece ekhon Tejgaon Link Flyover theke neme ashe (age ground e chilo) |
+| Type 0 | Dhaka Elevated 3 crossing e max 5.3 m uchu holo; baki expressway max 0.14 m bodlalo (grade ekhon real sample distance ar chord e mapa hoy, ager 4.01 % rounding gelo) |
+
+## Test (sotti kotha)
+- Python: `selftest` 10/10, `check` ALL OK (2 ta WARN: Kalshi -2.5 m, Dewanhat Overpass -2.9 m = ground road cutting e, NOTE report e).
+- TS (ebar AI nijei chalalo, node_modules install kore): `typecheck` OK, `build` OK, `test:elevated` ALL OK (notun: flyover count, `th`, 3 ta crossing gap, flyover deck e ball thake), `test:bed` / `test:width` ALL OK, `test:stream` ager 5 ta purono FAIL (notun FAIL nai).
+- **Browser e dekha hoyni.**
+
+## Limit
+- Same-level crossing (|dy| <= 1 m), jemon Moghbazar / Khilgaon / Bhulta / Tajuddin x Malibagh: duto deck ek height e kate. Parapet duto deck er-i ache, tai junction e gari parapet e atkabe = "ramp junction / parapet opening" step (porer kaj). Bhulta te asole ek ta arekta er upor diye jay kina data te nai.
+- `fixprof` type 1 e chalano hoyni (33 vertex, kichu te grade 13..45 % hoye jeto); deck shudhu ground road er crown dhore.
+- Pillar / parapet ekhono box. AI gari deck e cholbe na.
+
+## Dekho (browser e)
+1. Mohakhali: key 0, x 89729 z -102600: Dhaka Elevated upore, Mohakhali Flyover niche, majhe faka?
+2. Moghbazar-Mouchak x 91150 z -98910 ar Malibagh x 90260 z -99285: branch gulo deck er height e mile, mati te gorto / jump nai?
+3. Mayor Hanif x 92700 z -95240 (loop er upor loop), Khilgaon x 92620 z -98350.
+4. Kuril x 92300 z -107727, Bhulta x 107180 z -103040.
+5. F12 Console error, FPS (deck ager cheye 2 gun).

@@ -23,6 +23,7 @@
     "typecheck": "tsc --noEmit",
     "test:stream": "tsx scripts/stream-test.ts",
     "test:dem": "tsx scripts/dem-test.ts",
+    "test:elevated": "tsx scripts/elevated-test.ts",
     "test:rail": "tsx scripts/rail-test.ts",
     "test:train": "tsx scripts/train-test.ts",
     "gen:dims": "node --import ./scripts/jpg-hook.mjs --import tsx scripts/gen-model-dims.ts",

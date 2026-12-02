@@ -1,0 +1,14 @@
+{
+ "v": 1,
+ "note": "RC-3b elevated structure design table (ESTIMATES, e:1 = estimate, no survey). Read by tools/preprocess/make_elevated_deck.py, which bakes the deck heights into roads/elevated_deck.json. deck = deck top above the smoothed ground (m); thick = deck slab depth (m); ramp = max grade at the two ends (1:25 = 0.04); clear = least gap under the deck above any ground road (m); pierStep = distance between piers (m); minChain = a carriageway chain shorter than this (m) is a slip road / ramp and is NOT built in step 1 (step 3 joins ramps); shoulder = paved shoulder each side on the deck (m). Types not listed here are not built yet.",
+ "types": {
+  "0": { "name": "expressway", "e": 1, "deck": 9.0, "thick": 1.6, "ramp": 0.04, "clear": 5.5, "pierStep": 30, "minChain": 1500, "shoulder": 1.0 },
+  "1": { "name": "flyover",    "e": 1, "deck": 7.0, "thick": 1.2, "ramp": 0.04, "clear": 5.5, "pierStep": 25, "minChain": 150,  "shoulder": 0.6 },
+  "2": { "name": "viaduct",    "e": 1, "deck": 6.5, "thick": 1.2, "ramp": 0.04, "clear": 5.5, "pierStep": 25, "minChain": 150,  "shoulder": 0.6 }
+ },
+ "step": 8,
+ "smoothHalfM": 200,
+ "curveHalfM": 40,
+ "pairMaxM": 25,
+ "pairMinM": 4
+}

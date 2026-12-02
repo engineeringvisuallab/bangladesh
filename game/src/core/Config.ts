@@ -196,6 +196,11 @@ export const Config = {
       median: { kerbW: 0.25, kerbH: 0.12, barrierW: 0.5, barrierH: 0.85, minForKerb: 1.6, minForBarrier: 0.6 },
       bridge: { clearance: 5.5, maxGrade: 0.05, pad: 8, mergeGap: 40, minSpan: 12, thickness: 0.8, rail: 0.9, railW: 0.35, piece: 8, pierStep: 40, pierSize: 3, scanStep: 25 },
     },
+    /**
+     * RC-3b ELEVATED STRUCTURES (Dhaka Elevated Expressway first; flyover / viaduct later). Heights are ESTIMATES (e:1) in public/data/elevated_design.json (expressway deck 9 m, ramp 1:25, pier every 30 m),
+     * baked by tools/preprocess/make_elevated_deck.py into roads/elevated_deck.json. Here: parapet, embankment rule of the end ramps, pier sizes (m).
+     */
+    elevated: { enabled: true, segPts: 48, rail: 1.1, railW: 0.45, fillBelow: 2.5, bedDrop: 0.3, column: [1.6, 2.0] as [number, number], headDepth: 1.2, headAlong: 2.0, colliderDown: 14 },
   },
   /**
    * ROAD BED, WHOLE COUNTRY (Step RD-2, world/RoadBed.ts): the terrain is raised (embankment) or lowered (cutting) along every real road, to the crown height of the road profile

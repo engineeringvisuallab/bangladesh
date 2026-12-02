@@ -21,7 +21,16 @@ export interface RoadTileIndex { tile: number; classes: string[]; tiles: string[
 /** Road PROFILE tile (public/data/roads/prof/z_<tile>.json, make_road_profiles.py): per line of the road tile, the crown height of every vertex in `u` m, delta coded (first value absolute). */
 export interface ProfFile { v: number; u: number; z: number[][] }
 export interface RoadProfileSource { tiles: Set<string>; load(key: string): Promise<ProfFile | null> }
-export interface RoadTileSource { index: RoadTileIndex; load(key: string): Promise<RoadLineFile | null>; /** W1 width records of the highway lines (roads/width_hw.json); absent = every road uses the class half width. */ widths?: WidthSource; /** Profiles (RD-2): the road bed is built from them; absent = roads stay flat on the ground. */ profile?: RoadProfileSource }
+/** RC-3b: baked elevated decks (roads/elevated_deck.json, made by tools/preprocess/make_elevated_deck.py). x / z / y = delta coded (first value absolute, unit `u` m), every `step` m along the centre of one carriageway. piers = [x, z, yaw, soffit y, crosshead length, median 1/0]. lines = tile -> line indexes that are the deck (no ribbon, no road bed). */
+export interface ElevatedDeckFile {
+  v: number; u: number; e?: number;
+  design: { deck: number; thick: number; ramp: number; clear: number; pierStep: number; shoulder: number };
+  decks: { s: number; n: string; hw: number; cw: number; div: number; x: number[]; z: number[]; y: number[] }[];
+  piers: number[][];
+  lines: Record<string, number[]>;
+}
+export interface ElevatedPier { x: number; z: number; yaw: number; soffit: number; len: number; median: boolean }
+export interface RoadTileSource { index: RoadTileIndex; /** RC-3b elevated decks; absent = none. */ deck?: ElevatedDeckFile; load(key: string): Promise<RoadLineFile | null>; /** W1 width records of the highway lines (roads/width_hw.json); absent = every road uses the class half width. */ widths?: WidthSource; /** Profiles (RD-2): the road bed is built from them; absent = roads stay flat on the ground. */ profile?: RoadProfileSource }
 /** What the road bed (world/RoadBed.ts) offers the road lines: every profiled line is handed over when its tile arrives (rank: smaller = higher class). */
 export interface BedSink { addLine(rank: number, hw: number, xs: ArrayLike<number>, zs: ArrayLike<number>, crown: ArrayLike<number>): void }
 
@@ -34,7 +43,7 @@ const HW_RANK: Record<string, number> = {
 interface Seg { hw: number; ax: number; az: number; bx: number; bz: number; len: number; c: number; n: number; li: number; d0: number; minX: number; maxX: number; minZ: number; maxZ: number }
 /** One road line as the traffic system sees it (handed over when a tile is added). `hn` = OSM highway type name, `median` 0 = ordinary / 1,2 = divided carriageway. */
 export interface TrafficLine { id: number; c: number; hn: string | undefined; halfWidth: number; median: number; bridge: boolean; xs: number[]; zs: number[]; length: number }
-interface Line { hn?: string; median: number; bridge: boolean; hw: number; w: LineWidth | null; c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
+interface Line { elev: boolean; hn?: string; median: number; bridge: boolean; hw: number; w: LineWidth | null; c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
 
 /** Class colours of the centre lines: primary red, secondary yellow, other road white, trail grey. */
 export const COLOURS: [number, number, number][] = [[1, 0.23, 0.19], [1, 0.84, 0.04], [0.95, 0.95, 0.95], [0.6, 0.63, 0.66]];
@@ -86,13 +95,32 @@ export interface RoadSurfaceOptions {
   bridge: BridgeOptions;
 }
 
-export interface RoadLineOptions { width: number; lift: number; step: number; trails: boolean; surface: RoadSurfaceOptions }
+/**
+ * RC-3b ELEVATED STRUCTURES (Dhaka Elevated Expressway first). Deck heights / ramp grade / pier spacing are baked by tools/preprocess/make_elevated_deck.py from public/data/elevated_design.json (ESTIMATES, e:1);
+ * these are the mesh / collider sizes (m) and the embankment rule of the game side.
+ */
+export interface ElevatedOptions {
+  enabled: boolean;
+  /** Deck points per bridge piece object (8 m apart): keeps the bounding boxes small so chunks and colliders skip far pieces. */
+  segPts: number;
+  /** Concrete parapet (New Jersey barrier) height / width (m) instead of the water bridge railing. */
+  rail: number; railW: number;
+  /** Where the deck is less than `fillBelow` m over the natural ground (the two end ramps) the ground is built up as an embankment, crown `bedDrop` m under the deck top. */
+  fillBelow: number; bedDrop: number;
+  /** Column section (across, along the road), crosshead depth and along-road length (m). */
+  column: [number, number]; headDepth: number; headAlong: number;
+  /** Pier collider: the column box reaches this far under the crosshead (m). */
+  colliderDown: number;
+}
+export interface RoadLineOptions { width: number; lift: number; step: number; trails: boolean; surface: RoadSurfaceOptions; elevated?: ElevatedOptions }
 
 export interface BridgePt { x: number; y: number; z: number }
 /** One bridge: `pts` = the centre of the deck top every `piece` m, from the foot of one ramp to the foot of the other. */
 export interface Bridge {
   line: number; cls: number; hw: number; /** Carriageway width (0 = no width record) and divided flag (W1). */ cw: number; div: boolean; d0: number; d1: number; pts: BridgePt[];
   minX: number; maxX: number; minZ: number; maxZ: number;
+  /** RC-3b elevated deck (not a water crossing): own slab thickness / parapet height / parapet width (m) instead of the water-bridge values; its piers are in `RoadLines.piers`. */
+  elev?: boolean; thick?: number; rail?: number; railW?: number;
 }
 
 /** What the roads need to know about the terrain (set once by the WorldManager). */
@@ -116,6 +144,11 @@ export class RoadLines {
   private probe: TerrainProbe | null = null;
   /** Every bridge found so far (a line is scanned for water when the first chunk next to it is built). */
   readonly bridges: Bridge[] = [];
+  /** RC-3b: piers of the elevated decks (columns in the median + crosshead), built by `buildElevated`. */
+  readonly piers: ElevatedPier[] = [];
+  private elevLines = new Map<string, Set<number>>();
+  /** Elevated decks + piers built (debug / tests). */
+  elevatedBuilt = 0;
   private readonly reach: number;
 
   /** Traffic (AI cars) gets every road line as its tile arrives; lines that are already loaded are replayed when the sink is set. */
@@ -143,14 +176,65 @@ export class RoadLines {
     this.reach = Math.max(...S.halfWidth, S.maxHalf) + S.shoulder;
     this.tiles = tiles;
     if (tiles) for (const k of tiles.index.tiles) this.tileSet.add(k);
+    if (tiles?.deck && opt.elevated?.enabled) for (const [k, v] of Object.entries(tiles.deck.lines)) this.elevLines.set(k, new Set(v)); // RC-3b: these lines ARE the elevated deck
     if (f) this.addFile(f);
   }
 
   /** Road bed (RD-2): profiled lines are handed to it. */
   setBed(b: BedSink | null): void { this.bed = b; }
 
+  /**
+   * RC-3b: makes the elevated decks (Bridge pieces, so mesh + collider code is shared with the water bridges) and their piers from the baked deck file,
+   * and builds the two end ramps' embankment (where the deck is lower than `fillBelow` over the natural ground) into the road bed.
+   * `natural` = natural ground height (no road bed), NaN under water. Call once, after `setBed` (the bed is optional).
+   */
+  buildElevated(natural: (x: number, z: number) => number): void {
+    const O = this.opt.elevated, F = this.tiles?.deck;
+    if (!O || !O.enabled || !F || this.elevatedBuilt) return;
+    const u = F.u, D = F.design;
+    for (const dk of F.decks) {
+      const n = dk.x.length;
+      const xs = new Float64Array(n), zs = new Float64Array(n), ys = new Float64Array(n);
+      let ax = 0, az = 0, ay = 0;
+      for (let i = 0; i < n; i++) { ax += dk.x[i]; az += dk.z[i]; ay += dk.y[i]; xs[i] = ax * u; zs[i] = az * u; ys[i] = ay * u; }
+      let d0 = 0;
+      for (let a = 0; a + 1 < n; a += O.segPts) {
+        const b = Math.min(n - 1, a + O.segPts);
+        const pts: BridgePt[] = [];
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, dl = 0;
+        for (let i = a; i <= b; i++) {
+          pts.push({ x: xs[i], y: ys[i], z: zs[i] });
+          minX = Math.min(minX, xs[i]); maxX = Math.max(maxX, xs[i]); minZ = Math.min(minZ, zs[i]); maxZ = Math.max(maxZ, zs[i]);
+          if (i > a) dl += Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
+        }
+        const m = dk.hw + 2;
+        this.bridges.push({ line: -1, cls: 0, hw: dk.hw, cw: dk.cw, div: dk.div === 1, d0, d1: d0 + dl, pts, minX: minX - m, maxX: maxX + m, minZ: minZ - m, maxZ: maxZ + m, elev: true, thick: D.thick, rail: O.rail, railW: O.railW });
+        d0 += dl;
+      }
+      if (this.bed) { // end ramps (and any other low part) stand on an embankment, crown a little under the deck top so the asphalt does not fight the terrain
+        let i = 0;
+        while (i < n) {
+          const low = (k: number): boolean => { const g = natural(xs[k], zs[k]); return !Number.isNaN(g) && ys[k] - g < O.fillBelow; };
+          if (!low(i)) { i++; continue; }
+          let j = i;
+          while (j + 1 < n && low(j + 1)) j++;
+          if (j > i) {
+            const cr = new Float64Array(j - i + 1);
+            for (let k = i; k <= j; k++) cr[k - i] = ys[k] - O.bedDrop;
+            this.bed.addLine(0, dk.hw, xs.subarray(i, j + 1), zs.subarray(i, j + 1), cr);
+          }
+          i = j + 1;
+        }
+      }
+    }
+    for (const p of F.piers) this.piers.push({ x: p[0], z: p[1], yaw: p[2], soffit: p[3], len: p[4], median: p[5] === 1 });
+    this.elevatedBuilt = this.bridges.length;
+    this.version++;
+  }
+
   /** Adds the lines of one file / tile; with `prof` (the profile tile) the lines also go to the road bed. Names are merged into the shared list. */
-  addFile(f: RoadLineFile, prof: ProfFile | null = null, wid: Map<number, LineWidth> | null = null): void {
+  addFile(f: RoadLineFile, prof: ProfFile | null = null, wid: Map<number, LineWidth> | null = null, tileKey = ''): void {
+    const elevSet = this.elevLines.get(tileKey);
     const nameMap = (f.names ?? []).map((nm) => {
       let i = this.nameIdx.get(nm);
       if (i === undefined) { i = this.names.length; this.names.push(nm); this.nameIdx.set(nm, i); }
@@ -163,9 +247,10 @@ export class RoadLines {
       const hnm = l.h !== undefined && hwNames ? hwNames[l.h] : undefined;
       const w = wid?.get(k) ?? minorWidth(this.tiles?.widths?.minor, hnm, l.l, this.tiles?.widths?.maxLanesMinor); // W1: highway record, W2: type table for every other road
       const hw = w ? w.hw : this.halfWidth(l.c); // no record and no type entry: the class half width
-      if (prof && this.bed) this.addToBed(l, prof.z[k], prof.u, hwNames, hw);
+      const elev = elevSet !== undefined && elevSet.has(k); // RC-3b: an elevated deck line has no road bed (no embankment under the deck) and no ground ribbon
+      if (prof && this.bed && !elev) this.addToBed(l, prof.z[k], prof.u, hwNames, hw);
       const li = this.lines.length;
-      const line: Line = { hn: l.h !== undefined && hwNames ? hwNames[l.h] : undefined, median: l.m, bridge: l.b === 1, hw, w, c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
+      const line: Line = { elev, hn: l.h !== undefined && hwNames ? hwNames[l.h] : undefined, median: l.m, bridge: l.b === 1, hw, w, c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
       this.lines.push(line);
       let x = l.p[0], z = l.p[1];
       for (let i = 2; i + 1 < l.p.length; i += 2) {
@@ -220,7 +305,7 @@ export class RoadLines {
       const pf = src.profile && src.profile.tiles.has(k) ? src.profile.load(k).catch(() => null) : Promise.resolve(null); // the profile tile comes with the road tile (RD-2)
       const wr = src.widths?.tiles[k];
       const wid = wr ? widthMap(wr, src.widths!.u) : null;
-      Promise.all([src.load(k), pf]).then(([file, prof]) => { if (file) this.addFile(file, prof, wid); }).catch(() => undefined).finally(() => { this.tileState.set(k, 'done'); });
+      Promise.all([src.load(k), pf]).then(([file, prof]) => { if (file) this.addFile(file, prof, wid, k); }).catch(() => undefined).finally(() => { this.tileState.set(k, 'done'); });
     }
     return ready;
   }
@@ -405,6 +490,7 @@ export class RoadLines {
     const L = this.lines[li], P = this.probe;
     if (L.scanned || !P) return;
     L.scanned = true;
+    if (L.elev) return; // RC-3b: the deck is made by buildElevated, not by the water scan
     const B = this.opt.surface.bridge, lift = this.opt.surface.lift;
     const wetAt = (d: number): number => { const p = this.pointAt(L, d); return P.waterAt(p.x, p.z); };
     // 1. wet runs along the line (coarse scan, the edges are refined by bisection)
@@ -529,6 +615,7 @@ export class RoadLines {
     };
     for (const s of segs) {
       const L = this.lines[s.li];
+      if (L.elev) continue; // RC-3b: the deck mesh replaces the ground ribbon
       const hw = s.hw;
       const W = L.w; // W1: highway line with a width record (carriageway + shoulders + lane marking)
       const lines = lod === 0 && (W !== null ? W.marked : hw >= SF.linesFrom);
@@ -652,30 +739,42 @@ export class RoadLines {
       const p = (x: number, y: number, z: number, l: number): number[] => [x + rx * l - ox, y + 0.025, z + rz * l - oz];
       face([p(ax, ay, az, o - w / 2), p(ax, ay, az, o + w / 2), p(bx, by, bz, o + w / 2), p(bx, by, bz, o - w / 2)], k, [(ax + bx) / 2 - ox, Math.min(ay, by) - 5, (az + bz) / 2 - oz]);
     };
-    const T = B.thickness;
     for (const br of this.bridges) {
       if (br.maxX < ox || br.minX > ox + S || br.maxZ < oz || br.minZ > oz + S) continue;
-      const hw = br.hw;
+      const hw = br.hw, T = br.thick ?? B.thickness, rail = br.rail ?? B.rail, railW = br.railW ?? B.railW;
       for (let j = 0; j + 1 < br.pts.length; j++) {
         const a = br.pts[j], b = br.pts[j + 1];
         if (a.x < ox || a.x >= ox + S || a.z < oz || a.z >= oz + S) continue; // the chunk that holds the piece start draws it
         const plen = Math.hypot(b.x - a.x, b.z - a.z);
         box(a.x, a.z, b.x, b.z, -hw, hw, a.y - T, a.y, b.y - T, b.y, SF.concrete, SF.asphalt); // deck slab, asphalt on top
-        box(a.x, a.z, b.x, b.z, hw - B.railW, hw, a.y, a.y + B.rail, b.y, b.y + B.rail, SF.concrete, SF.concrete); // railings
-        box(a.x, a.z, b.x, b.z, -hw, -hw + B.railW, a.y, a.y + B.rail, b.y, b.y + B.rail, SF.concrete, SF.concrete);
+        box(a.x, a.z, b.x, b.z, hw - railW, hw, a.y, a.y + rail, b.y, b.y + rail, SF.concrete, SF.concrete); // railings (elevated deck: concrete parapet)
+        box(a.x, a.z, b.x, b.z, -hw, -hw + railW, a.y, a.y + rail, b.y, b.y + rail, SF.concrete, SF.concrete);
         if (br.cw > 0 || hw >= SF.linesFrom) {
           const edge = br.cw > 0 ? br.cw / 2 - 0.2 : hw - 0.9; // W1: edge lines on the carriageway edge, no centre line between the carriageways of a divided road
           if (!br.div) lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, 0, 0.14, SF.lineCentre);
           lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, edge, 0.12, SF.lineEdge);
           lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, -edge, 0.12, SF.lineEdge);
         }
-        if (j % Math.max(1, Math.round(B.pierStep / Math.max(1, plen))) === 0) { // a pier down to the ground / river bed
+        if (!br.elev && j % Math.max(1, Math.round(B.pierStep / Math.max(1, plen))) === 0) { // a pier down to the ground / river bed
           const g = heightAt(a.x, a.z), bottom = a.y - T;
           if (bottom - g > 1.0 && plen > 0.01) {
             const half = Math.min(hw * 0.5, 3.5), along = B.pierSize / 2;
             const fx = (b.x - a.x) / plen, fz = (b.z - a.z) / plen;
             box(a.x - fx * along, a.z - fz * along, a.x + fx * along, a.z + fz * along, -half, half, g - 0.8, bottom, g - 0.8, bottom, SF.concrete, SF.concrete);
           }
+        }
+      }
+    }
+    const EO = this.opt.elevated;
+    if (EO && this.piers.length) { // RC-3b piers: a column down to the ground and a crosshead under the deck (in the median of a divided pair: one column, a long crosshead under both decks)
+      for (const p of this.piers) {
+        if (p.x < ox || p.x >= ox + S || p.z < oz || p.z >= oz + S) continue;
+        const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), along = EO.headAlong / 2;
+        const headTop = p.soffit, headBot = p.soffit - EO.headDepth, g = heightAt(p.x, p.z);
+        box(p.x - fx * along, p.z - fz * along, p.x + fx * along, p.z + fz * along, -p.len / 2, p.len / 2, headBot, headTop, headBot, headTop, SF.concrete, SF.concrete);
+        if (headBot - g > 0.3) {
+          const ca = EO.column[1] / 2, cw = EO.column[0] / 2;
+          box(p.x - fx * ca, p.z - fz * ca, p.x + fx * ca, p.z + fz * ca, -cw, cw, g - 0.8, headBot, g - 0.8, headBot, SF.concrete, SF.concrete);
         }
       }
     }

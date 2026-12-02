@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""
+RC-3b  ELEVATED DECK DESIGN (offline).  Input: roads/elevated.json (RC-3a list) + road tiles + DEM.  Table: game/public/data/elevated_design.json (ESTIMATES, e:1).
+For every elevated structure of the wanted type the tool
+  1. joins the OSM pieces into CARRIAGEWAY CHAINS (straight through at junctions; a slip road that merges is not joined),
+  2. keeps the long chains (>= minChain m); short ones are slip roads / ramps and wait for step 3,
+  3. resamples a chain every `step` m (8 m = Config.roadLines.surface.bridge.piece), reads the natural ground from the DEM (same decoder as the game),
+  4. DECK PROFILE: smoothed ground (+- smoothHalfM) + deck height, never closer than `clear` m above the highest ground in a +-(curveHalfM + 32 m) window,
+     two end ramps at grade `ramp` (1:25) that start at the crown of the ground road the chain meets (profile tile), a vertical curve (moving mean +- curveHalfM) on top,
+  5. PIERS in the MEDIAN: where the other carriageway runs pairMinM..pairMaxM m away the pier stands in the middle with a long crosshead under both decks, else on the centre line.
+Output: roads/elevated_deck.json (+ elevated_deck_report.md).  Decks are cut into pieces by the game; piers need no ground height (the game reads the terrain).
+  python3 tools/preprocess/make_elevated_deck.py run <data dir> [--type 0] [--name 'Dhaka Elevated Expressway'] [--design <json>]
+  python3 tools/preprocess/make_elevated_deck.py selftest
+"""
+import json, math, os, sys
+import numpy as np
+from scipy.spatial import cKDTree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from make_road_profiles import Dem, moving_mean  # same DEM decoder as the game
+
+DESIGN = os.path.join(HERE, '..', '..', 'game', 'public', 'data', 'elevated_design.json')
+
+def rolling_max(a, half):
+    n = len(a); out = np.empty(n)
+    for i in range(n): out[i] = a[max(0, i - half):min(n, i + half + 1)].max()
+    return out
+
+# ------------------------------------------------------------------------------------------------ chains
+def join_chains(pieces, turn_deg=35.0):
+    """pieces: list of {xy: (n,2), tag}. Returns chains: list of list of (piece, reversed). Straight through, same-tag preferred."""
+    key = lambda p: (int(round(p[0])), int(round(p[1])))
+    occ = {}
+    for i, q in enumerate(pieces):
+        occ.setdefault(key(q['xy'][0]), []).append((i, 0)); occ.setdefault(key(q['xy'][-1]), []).append((i, 1))
+    def vec(i, e):   # direction pointing AWAY from the node into the piece
+        xy = pieces[i]['xy']; return (xy[1] - xy[0]) if e == 0 else (xy[-2] - xy[-1])
+    cand = []
+    for ends in occ.values():
+        for a in range(len(ends)):
+            for b in range(a + 1, len(ends)):
+                (i, ei), (j, ej) = ends[a], ends[b]
+                if i == j: continue
+                va, vb = vec(i, ei), vec(j, ej)
+                c = float(np.dot(va, vb) / (np.linalg.norm(va) * np.linalg.norm(vb) + 1e-9))
+                turn = math.degrees(math.acos(max(-1.0, min(1.0, -c))))
+                if turn > turn_deg: continue
+                cand.append((turn + (40 if pieces[i]['tag'] != pieces[j]['tag'] else 0), (i, ei), (j, ej)))
+    cand.sort(key=lambda t: t[0]); link = {}
+    for _, a, b in cand:
+        if a in link or b in link: continue
+        link[a] = b; link[b] = a
+    seen = set(); chains = []
+    for s in range(len(pieces)):
+        if s in seen: continue
+        cur = (s, 0)   # walk back to a chain start
+        guard = 0
+        while (cur in link) and guard < len(pieces):
+            nb = link[cur]
+            if nb[0] == s: break
+            cur = (nb[0], 1 - nb[1]); guard += 1
+        seq = []; c = cur   # c = (piece, end where we enter): entering at end 0 = forward
+        while c[0] not in seen:
+            seen.add(c[0]); seq.append((c[0], c[1] == 1))
+            nb = link.get((c[0], 1 - c[1]))
+            if nb is None: break
+            c = (nb[0], nb[1])
+        chains.append(seq)
+    return chains
+
+def chain_xy(pieces, seq):
+    out = []
+    for i, rev in seq:
+        xy = pieces[i]['xy'][::-1] if rev else pieces[i]['xy']
+        out.extend(xy.tolist() if not out else xy[1:].tolist())
+    return np.array(out, float)
+
+def resample(xy, step):
+    d = np.hypot(*np.diff(xy, axis=0).T); s = np.concatenate([[0], np.cumsum(d)]); L = s[-1]
+    n = max(2, int(math.ceil(L / step)) + 1); t = np.linspace(0, L, n)
+    return np.stack([np.interp(t, s, xy[:, 0]), np.interp(t, s, xy[:, 1])], 1), t, L
+
+# ------------------------------------------------------------------------------------------------ profile
+def deck_profile(g, step, dz, y0, y1):
+    """g = natural ground per sample; returns deck top height per sample."""
+    n = len(g); s = np.arange(n) * step; L = s[-1]
+    half = max(1, int(dz['smoothHalfM'] / step)); ref = moving_mean(g, half)
+    cur = max(1, int(dz['curveHalfM'] / step))
+    target = np.maximum(ref + dz['deck'], rolling_max(g, cur + 4) + dz['clear'] + dz['thick'])   # floor plateau is wider than the vertical curve window, so the curve cannot sink below it
+    y = np.minimum(target, np.minimum(y0 + dz['ramp'] * s, y1 + dz['ramp'] * (L - s)))
+    y = moving_mean(y, cur)
+    y[0] = y0; y[-1] = y1
+    for _ in range(3):   # the curve may not make the end ramps steeper than the design grade
+        y = np.minimum(y, np.minimum(y0 + dz['ramp'] * s, y1 + dz['ramp'] * (L - s))); y[0] = y0; y[-1] = y1
+    return y
+
+def prof_crown(rd, tile, k, end):
+    p = os.path.join(rd, 'prof', f'z_{tile}.json')
+    if not os.path.exists(p): return None
+    d = json.load(open(p)); z = d['z'][k]; u = d['u']
+    return (z[0] if end == 0 else sum(z)) * u
+
+# ------------------------------------------------------------------------------------------------ run
+def run(data, typ, design_path=DESIGN, name=None):
+    global dem
+    D = json.load(open(design_path)); dz = dict(D['types'][str(typ)]); dz.update({k: D[k] for k in ('step', 'smoothHalfM', 'curveHalfM', 'pairMaxM', 'pairMinM')})
+    rd = os.path.join(data, 'roads'); el = json.load(open(os.path.join(rd, 'elevated.json'))); dem = Dem(data)
+    step = dz['step']; rep = [f"# RC-3b elevated deck report (type {typ} = {dz['name']}, ESTIMATES e:1)\n"]
+    decks = []; used = {}; piers = []; skipped = []
+    for si, S in enumerate(el['s']):
+        if S['t'] != typ or (name and S['n'] != name): continue
+        pieces = []
+        for tile, lst in el['tiles'].items():
+            ls = [li for li, s in lst if s == si]
+            if not ls: continue
+            f = json.load(open(os.path.join(rd, f'r_{tile}.json')))
+            for li in ls:
+                p = np.array(f['lines'][li]['p'], float); xy = np.stack([np.cumsum(p[0::2]), np.cumsum(p[1::2])], 1)
+                pieces.append({'tile': tile, 'k': li, 'xy': xy, 'tag': f['lines'][li].get('l', 0)})
+        chains = join_chains(pieces)
+        mine = []
+        for seq in chains:
+            xy = chain_xy(pieces, seq); ln = float(np.hypot(*np.diff(xy, axis=0).T).sum())
+            if ln < dz['minChain']: skipped.append((S['n'], round(ln))); continue
+            mine.append((seq, xy, ln))
+        for seq, xy, ln in mine:
+            q, t, L = resample(xy, step); g = np.array([float(dem.height(x, z)) for x, z in q])
+            f0, fl = seq[0], seq[-1]; a, b = pieces[f0[0]], pieces[fl[0]]
+            c0 = prof_crown(rd, a['tile'], a['k'], 1 if f0[1] else 0); c1 = prof_crown(rd, b['tile'], b['k'], 0 if fl[1] else 1)
+            y0 = (c0 if c0 is not None else g[0] + 0.4) + 0.06; y1 = (c1 if c1 is not None else g[-1] + 0.4) + 0.06
+            y = deck_profile(g, step, dz, y0, y1)
+            gr = np.abs(np.diff(y)) / step
+            for i, rv in seq: used.setdefault(pieces[i]['tile'], set()).add(pieces[i]['k'])
+            decks.append({'s': si, 'n': S['n'], 'xy': q, 'y': y, 'g': g, 'len': L, 'grade': float(gr.max()), 'lanes': max(1, int(np.median([pieces[i]['tag'] for i, _ in seq if pieces[i]['tag']] or [2])))})
+    # carriageway width: lanes x 3.65 (width database lane width) + shoulder each side
+    LW = 3.65
+    for d in decks: d['cw'] = d['lanes'] * LW; d['hw'] = d['cw'] / 2 + dz['shoulder']
+    # piers
+    for di, d in enumerate(decks):
+        for dj in range(di):   # partner decks already placed
+            pass
+    trees = [cKDTree(d['xy']) for d in decks]; placed = []   # placed: (x, z) of median piers
+    pstep = dz['pierStep']
+    for di, d in enumerate(decks):
+        n = len(d['xy']); every = max(1, int(round(pstep / step)))
+        for i in range(every // 2, n - 1, every):
+            x, z = d['xy'][i]; yy = d['y'][i] - dz['thick']
+            if yy - d['g'][i] < 1.5: continue    # low ramp on fill: no pier
+            if i + 1 < n: tx, tz = d['xy'][i + 1] - d['xy'][i - 1 if i > 0 else i]
+            nrm = math.hypot(tx, tz) or 1.0; tx /= nrm; tz /= nrm
+            best = None
+            for dj, d2 in enumerate(decks):
+                if dj == di or abs(d2['s'] - d['s']) > 0: continue
+                dist, j = trees[dj].query([x, z])
+                if dz['pairMinM'] <= dist <= dz['pairMaxM'] and (best is None or dist < best[0]): best = (dist, dj, j)
+            if best is None:
+                if any(math.hypot(x - px, z - pz) < pstep * 0.6 for px, pz, _ in placed): continue
+                piers.append([round(x, 2), round(z, 2), round(math.atan2(tx, tz), 4), round(yy, 2), round(2 * (d['hw'] - 0.2), 2), 0]); placed.append((x, z, 0))
+            else:
+                dist, dj, j = best; x2, z2 = decks[dj]['xy'][j]; mx, mz = (x + x2) / 2, (z + z2) / 2
+                if any(math.hypot(mx - px, mz - pz) < pstep * 0.6 for px, pz, m in placed if m): continue
+                ya = min(yy, decks[dj]['y'][j] - dz['thick']); lat = dist + d['hw'] + decks[dj]['hw'] - 0.4
+                if ya - float(dem.height(mx, mz)) < 1.5: continue    # low ramp on fill: no pier
+                piers.append([round(mx, 2), round(mz, 2), round(math.atan2(tx, tz), 4), round(ya, 2), round(lat, 2), 1]); placed.append((mx, mz, 1))
+    # output
+    def enc(a, u): q = np.round(np.asarray(a) / u).astype(np.int64); return [int(q[0])] + [int(v) for v in np.diff(q)]
+    out = {'v': 1, 'u': 0.01, 'types': [dz['name']], 'e': 1, 'design': {k: dz[k] for k in ('deck', 'thick', 'ramp', 'clear', 'pierStep', 'shoulder')},
+           'decks': [{'s': d['s'], 'n': d['n'], 'hw': round(d['hw'], 2), 'cw': round(d['cw'], 2), 'div': 1,
+                      'x': enc(d['xy'][:, 0], 0.01), 'z': enc(d['xy'][:, 1], 0.01), 'y': enc(d['y'], 0.01)} for d in decks],
+           'piers': piers, 'lines': {t: sorted(v) for t, v in used.items()}}
+    path = os.path.join(rd, 'elevated_deck.json'); json.dump(out, open(path, 'w'), separators=(',', ':'))
+    for d in decks:
+        rep.append(f"- {d['n']} chain {d['len']/1000:.2f} km, lanes {d['lanes']}, hw {d['hw']:.2f} m, max grade {d['grade']*100:.2f} % (limit {dz['ramp']*100:.1f} %){' WARNING: over the limit, check the chain' if d['grade'] > dz['ramp'] * 1.05 else ''}, deck {d['y'].min():.1f}..{d['y'].max():.1f} m, ground {d['g'].min():.1f}..{d['g'].max():.1f} m, max height over DEM ground {np.max(d['y']-d['g']):.1f} m")
+    rep.append(f"\npiers {len(piers)} (median {sum(1 for p in piers if p[5])}, single {sum(1 for p in piers if not p[5])})")
+    rep.append(f"skipped short chains (slip roads, step 3): {len(skipped)} = {sum(l for _, l in skipped)} m")
+    open(os.path.join(rd, 'elevated_deck_report.md'), 'w').write('\n'.join(rep) + '\n'); print('\n'.join(rep)); print('size', os.path.getsize(path))
+
+def selftest():
+    dz = {'deck': 9.0, 'thick': 1.6, 'ramp': 0.04, 'clear': 5.5, 'smoothHalfM': 200, 'curveHalfM': 40}
+    n = 1001; g = np.full(n, 3.0); y = deck_profile(g, 8.0, dz, 3.4, 3.4); gr = np.abs(np.diff(y)) / 8.0
+    ok = lambda c, m: print('OK ' if c else 'FAIL', m) or c
+    r = [ok(abs(y[0] - 3.4) < 1e-6 and abs(y[-1] - 3.4) < 1e-6, 'ends at the ground road crown'), ok(gr.max() <= 0.0401, f'grade <= 4 % ({gr.max()*100:.2f})'),
+         ok(abs(y[n // 2] - 12.0) < 0.05, f'mid deck = ground + 9 ({y[n//2]:.2f})'), ok(y[n // 2] - 1.6 - 3.0 >= 5.5, 'clearance >= 5.5 m')]
+    g2 = np.full(n, 3.0); g2[500] = 8.0; y2 = deck_profile(g2, 8.0, dz, 3.4, 3.4); r.append(ok(y2[500] - 1.6 - 8.0 >= 5.4, 'clearance over a 5 m ground bump'))
+    xy = np.array([[0, 0], [100, 0]], float); p = [{'xy': xy, 'tag': 2}, {'xy': np.array([[100, 0], [200, 10]], float), 'tag': 2}, {'xy': np.array([[100, 0], [100, 90]], float), 'tag': 1}]
+    ch = join_chains(p); r.append(ok(sorted(len(c) for c in ch) == [1, 2], 'straight-through join, merging slip road kept apart'))
+    print('selftest', sum(r), '/', len(r)); sys.exit(0 if all(r) else 1)
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == 'selftest': selftest()
+    elif len(sys.argv) > 2 and sys.argv[1] == 'run':
+        typ = int(sys.argv[sys.argv.index('--type') + 1]) if '--type' in sys.argv else 0
+        dp = sys.argv[sys.argv.index('--design') + 1] if '--design' in sys.argv else DESIGN
+        nm = sys.argv[sys.argv.index('--name') + 1] if '--name' in sys.argv else 'Dhaka Elevated Expressway'   # step 1 = this one structure; --name '' = every structure of the type
+        run(sys.argv[2], typ, dp, nm or None)
+    else: print(__doc__)

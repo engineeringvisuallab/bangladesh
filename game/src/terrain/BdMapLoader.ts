@@ -5,7 +5,7 @@ import { Config } from '../core/Config';
 import type { RailFile } from '../rail/RailLines';
 import type { BusStopFile } from '../roads/BusStops';
 import { BdRegions, type RegionFile } from './BdRegions';
-import type { ProfFile, RoadLineFile, RoadProfileSource, RoadTileIndex, RoadTileSource } from '../roads/RoadLines';
+import type { ElevatedDeckFile, ProfFile, RoadLineFile, RoadProfileSource, RoadTileIndex, RoadTileSource } from '../roads/RoadLines';
 import { BdPlaces, type PlaceFile } from './BdPlaces';
 import type { BorderFile } from '../world/BorderWall';
 import type { WidthSource } from '../roads/RoadWidth';
@@ -106,10 +106,16 @@ export async function loadBdRoadTiles(): Promise<RoadTileSource | null> {
       const wr = await fetch(`${base}data/roads/width_hw.json`);
       if (wr.ok) { const wj = (await wr.json()) as WidthSource; if (wj && wj.tiles && typeof wj.u === 'number') widths = wj; }
     } catch { /* no widths */ }
+    let deck: ElevatedDeckFile | undefined; // RC-3b baked elevated decks (roads/elevated_deck.json): without the file nothing is raised
+    try {
+      const er = await fetch(`${base}data/roads/elevated_deck.json`);
+      if (er.ok) { const ej = (await er.json()) as ElevatedDeckFile; if (ej && Array.isArray(ej.decks) && ej.lines && typeof ej.u === 'number') deck = ej; }
+    } catch { /* no elevated decks */ }
     return {
       index,
       profile,
       widths,
+      deck,
       load: async (key: string) => {
         const t = await fetch(`${base}data/roads/r_${key}.json`);
         return t.ok ? ((await t.json()) as RoadLineFile) : null;

@@ -115,6 +115,9 @@ export class BdTerrain implements ElevationSource {
     out.h = nat + (to - nat) * k;
   }
 
+  /** Natural terrain height + water at (x, z), WITHOUT the road bed (RC-3b: the elevated decks need the real ground). */
+  sampleNatural(x: number, z: number, out: TerrainSample): void { this.sampleBase(x, z, out); }
+
   /** The natural terrain (everything except the road bed). */
   private sampleBase(x: number, z: number, out: TerrainSample): void {
     const T = Config.terrain, m = this.map;

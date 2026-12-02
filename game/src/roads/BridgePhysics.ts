@@ -14,11 +14,14 @@ import type { Bridge, RoadLines } from './RoadLines';
  */
 export class BridgePhysics {
   private active = new Map<string, RAPIER.RigidBody>();
+  /** RC-3b pier colliders (column + crosshead), by pier index. */
+  private piers = new Map<number, RAPIER.RigidBody>();
   private timer = 1;
 
   constructor(private physics: PhysicsWorld, private origin: FloatingOrigin, private roads: () => RoadLines | null) {}
 
   get activeCount(): number { return this.active.size; }
+  get pierCount(): number { return this.piers.size; }
 
   update(dt: number, px: number, pz: number): void {
     this.timer += dt;
@@ -43,6 +46,25 @@ export class BridgePhysics {
         else if (has && d > r + 64) this.remove(key);
       }
     }
+    this.updatePiers(rl, px, pz, r);
+  }
+
+  /** RC-3b: a fixed body (column box + crosshead box) for every elevated pier within the active radius. */
+  private updatePiers(rl: RoadLines, px: number, pz: number, r: number): void {
+    const E = Config.roadLines.elevated;
+    if (!E || !rl.piers.length) return;
+    const R = this.physics.RAPIER;
+    for (let i = 0; i < rl.piers.length; i++) {
+      const p = rl.piers[i], d = Math.hypot(p.x - px, p.z - pz), has = this.piers.get(i);
+      if (has) { if (d > r + 64) { this.physics.world.removeRigidBody(has); this.piers.delete(i); } continue; }
+      if (d > r) continue;
+      const headBot = p.soffit - E.headDepth, h = Math.sin(p.yaw / 2), w = Math.cos(p.yaw / 2);
+      const body = this.physics.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(p.x - this.origin.origin.x, headBot, p.z - this.origin.origin.z).setRotation({ x: 0, y: h, z: 0, w }));
+      // local x = across the road, z = along the road; y is measured from the crosshead bottom
+      this.physics.world.createCollider(R.ColliderDesc.cuboid(p.len / 2, E.headDepth / 2, E.headAlong / 2).setTranslation(0, E.headDepth / 2, 0).setFriction(1), body);
+      this.physics.world.createCollider(R.ColliderDesc.cuboid(E.column[0] / 2, E.colliderDown / 2, E.column[1] / 2).setTranslation(0, -E.colliderDown / 2, 0).setFriction(1), body);
+      this.piers.set(i, body);
+    }
   }
 
   private create(key: string, br: Bridge, j0: number, j1: number): void {
@@ -60,12 +82,12 @@ export class BridgePhysics {
       const quads = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]];
       for (const q of quads) idx.push(i + q[0], i + q[1], i + q[2], i + q[0], i + q[2], i + q[3]);
     };
-    const hw = br.hw;
+    const hw = br.hw, T = br.thick ?? B.thickness, rail = br.rail ?? B.rail, railW = br.railW ?? B.railW;
     for (let j = j0; j < j1; j++) {
       const a = br.pts[j], b = br.pts[j + 1];
-      box(a.x, a.y, a.z, b.x, b.y, b.z, -hw, hw, -B.thickness, 0);
-      box(a.x, a.y, a.z, b.x, b.y, b.z, hw - B.railW, hw, 0, B.rail);
-      box(a.x, a.y, a.z, b.x, b.y, b.z, -hw, -hw + B.railW, 0, B.rail);
+      box(a.x, a.y, a.z, b.x, b.y, b.z, -hw, hw, -T, 0);
+      box(a.x, a.y, a.z, b.x, b.y, b.z, hw - railW, hw, 0, rail);
+      box(a.x, a.y, a.z, b.x, b.y, b.z, -hw, -hw + railW, 0, rail);
     }
     const body = this.physics.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(o.x - this.origin.origin.x, o.y, o.z - this.origin.origin.z));
     this.physics.world.createCollider(R.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx)).setFriction(1), body);

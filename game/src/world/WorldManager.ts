@@ -137,6 +137,7 @@ export class WorldManager {
       this.terrain.attachBed(bed);
       rl1.setBed(bed);
     }
+    rl1?.buildElevated((x, z) => { const q = this.roadSc; this.terrain.sampleNatural(x, z, q); return Number.isNaN(q.water) ? q.h : NaN; }); // RC-3b elevated decks + piers + end-ramp embankment (the natural ground, without the road bed)
 
     getBdRailLines()?.attachTerrain((x, z) => { // railways (Step R1) ride on the ground, or on the water level over a river (bridges come later)
       const s = this.roadSc; this.terrain.sample(x, z, s);

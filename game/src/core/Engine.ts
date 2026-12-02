@@ -19,7 +19,7 @@ import { BoatHUD } from '../ui/BoatHUD';
 import { VehicleModel } from '../vehicles/VehicleModel';
 import { PersonModel, ENGINEER_LOOK, PeopleManager } from '../people';
 import { TrainManager } from '../trains';
-import { BuildingYard, BuildingPlacer, loadCityZone } from '../buildings';
+import { BuildingYard, BuildingPlacer, loadCityZone, loadLandUse } from '../buildings';
 import { InputManager } from '../input/InputManager';
 import { VoiceManager } from '../audio/VoiceManager';
 import { Environment } from '../environment';
@@ -282,7 +282,7 @@ export class Engine {
         const B = Config.buildings;
         const placer = new BuildingPlacer({ root: this.world.root, graph, terrain: T, avoid: B.yard ? { x0: B.x - 40, z0: B.z - 40, x1: B.x + 420, z1: B.z + 420 } : undefined });
         this.placer = placer;
-        void loadCityZone().then((z) => placer.setCityZone(z)).catch(() => placer.setCityZone(null));
+        void loadLandUse().catch(() => null).then((l) => { placer.setLandUse(l); return loadCityZone(); }).then((z) => placer.setCityZone(z)).catch(() => placer.setCityZone(null));
       }
       if (Config.people.enabled) {
         this.people = new PeopleManager({

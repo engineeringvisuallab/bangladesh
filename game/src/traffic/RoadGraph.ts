@@ -20,6 +20,8 @@ export interface GLine {
   id: number;
   /** Class 0..2 (3 = trail, never kept). */
   c: number;
+  /** OSM highway type (secondary, residential ...) when the tile has it; the building planner tells main roads from housing streets with it. */
+  hn?: string;
   /** Cruise speed (m/s). */
   speed: number;
   halfWidth: number;
@@ -100,7 +102,7 @@ export class RoadGraph {
     if (t.hn !== undefined) speed = CAR_SPEED[t.hn];
     else if (t.c <= 2) speed = CLASS_SPEED[t.c];
     if (speed === undefined || this.lines.has(t.id) || t.xs.length < 2) return;
-    const line: GLine = { id: t.id, c: t.c, speed, halfWidth: t.halfWidth, divided: t.median > 0, bridge: t.bridge, xs: t.xs, zs: t.zs, length: t.length };
+    const line: GLine = { id: t.id, c: t.c, hn: t.hn, speed, halfWidth: t.halfWidth, divided: t.median > 0, bridge: t.bridge, xs: t.xs, zs: t.zs, length: t.length };
     this.lines.set(t.id, line);
     const seen = new Set<number>();
     for (let i = 0; i < line.xs.length; i++) {

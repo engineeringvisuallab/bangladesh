@@ -26,6 +26,8 @@ export interface PlanCtx {
   ground: Ground;
   /** City weight 0..1 at a point. */
   zone: (x: number, z: number) => number;
+  /** Residential (abasik) share 0..1 at a point (land use raster); absent = old behaviour. */
+  share?: (x: number, z: number) => number;
   /** True inside a reserved civic circle (general rows keep out). */
   civicAt: (x: number, z: number) => boolean;
 }
@@ -51,6 +53,45 @@ const VILLAGE: Table = [
   ['village-bazaar', 1.2], ['mosque', 1.2], ['primary-school', 0.6], ['temple', 0.4], ['eidgah', 0.1], ['pharmacy', 0.6], ['petrol-pump', 0.3], ['baganbari', 0.25],
 ];
 const VILLAGE_PRIMARY: Table = [['shop-row', 4], ['petrol-pump', 1.5], ['village-bazaar', 1.5], ['pharmacy', 1]];
+
+/**
+ * RESIDENTIAL (ABASIK) AREAS. A housing street (residential / living_street / service, or any non-main road inside a housing-heavy cell) gets HOUSING only:
+ * no shop rows, no offices, no banks; just homes plus the small neighbourhood extras a para has (mosque, primary school, pharmacy, clinic).
+ * A block (about 110 m of one side of a street) keeps ONE theme, so a 2-storey house is not followed by a 10-storey tower. Shops and offices stay on the main roads.
+ */
+interface Theme { w: number; t: Table }
+const CITY_HOUSING: Theme[] = [
+  { w: 4, t: [['apartment-mid', 60], ['apartment-high', 14], ['tower-residential', 3], ['house-brick-3', 8], ['mosque', 1.4], ['pharmacy', 1.2], ['primary-school', 0.8], ['clinic', 0.5]] },   // flat block (mid-rise)
+  { w: 3, t: [['house-brick-3', 38], ['house-brick-2', 22], ['row-house', 26], ['villa', 4], ['apartment-mid', 5], ['mosque', 1.4], ['primary-school', 0.8]] },                          // low-rise houses
+  { w: 1.6, t: [['row-house', 38], ['house-brick-2', 26], ['house-semi-pucca', 14], ['labor-quarters', 12], ['house-tin', 6], ['mosque', 1.2]] },                                         // dense old quarter / bosti
+  { w: 1, t: [['villa', 40], ['house-brick-3', 32], ['apartment-mid', 20], ['apartment-high', 4], ['mosque', 1], ['high-school', 0.5]] },                                                 // posh residential (villas)
+  { w: 1, t: [['apartment-high', 40], ['tower-residential', 22], ['apartment-mid', 30], ['pharmacy', 1.5], ['supermarket', 0.8]] },                                                        // high-rise housing
+];
+const TOWN_HOUSING: Theme[] = [
+  { w: 4, t: [['house-brick-2', 40], ['house-brick-3', 18], ['row-house', 18], ['house-semi-pucca', 12], ['apartment-mid', 4], ['mosque', 1.6], ['primary-school', 1], ['pharmacy', 0.8]] },
+  { w: 2, t: [['house-semi-pucca', 36], ['house-brick-2', 28], ['house-tin', 20], ['row-house', 8], ['mosque', 1.4], ['temple', 0.6]] },
+  { w: 1.5, t: [['villa', 22], ['house-brick-3', 40], ['house-brick-2', 28], ['apartment-mid', 6], ['mosque', 1]] },
+];
+const VILLAGE_HOUSING: Theme[] = [
+  { w: 4, t: [['house-tin', 30], ['house-semi-pucca', 24], ['mud-hut', 14], ['house-brick-2', 14], ['bamboo-hut', 10], ['baganbari', 0.4], ['mosque', 1.2], ['primary-school', 0.5], ['temple', 0.3]] },
+  { w: 2, t: [['house-semi-pucca', 34], ['house-brick-2', 30], ['house-tin', 22], ['house-brick-3', 6], ['mosque', 1.2]] },
+  { w: 2, t: [['mud-hut', 36], ['bamboo-hut', 28], ['house-tin', 26], ['house-semi-pucca', 8]] },
+];
+const MAIN_HW = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
+const HOUSING_HW = new Set(['residential', 'living_street', 'service']);
+/** Housing share from which a non-main road counts as a housing street (a `residential` road always does). */
+const HOUSING_SHARE = 0.55;
+/** Length (m) of one theme block along a street side. */
+const BLOCK_LEN = 110;
+
+function themeFor(list: Theme[], L: GLine, side: number, block: number): Table {
+  const rng = mulberry32(hash3(L.id, side * 7 + 3, block + 4099));
+  let sum = 0;
+  for (const e of list) sum += e.w;
+  let r = rng() * sum;
+  for (const e of list) { r -= e.w; if (r <= 0) return e.t; }
+  return list[0].t;
+}
 
 /** Civic building lists by place level (placed one after another beside the nearest road). */
 export const CIVIC: Record<string, string[]> = {
@@ -157,7 +198,13 @@ export function planLine(L: GLine, ctx: PlanCtx): Map<number, Item[]> {
       if (row === 1 && kind < 2) { s += 30; continue; }
       if (rng() < (kind === 2 ? 0.04 : kind === 1 ? 0.2 : 0.38)) { s += kind === 2 ? 8 + rng() * 14 : kind === 1 ? 12 + rng() * 22 : 16 + rng() * 48; continue; }
       const primary = L.c === 0;
-      const id = pick(kind === 2 ? CITY : kind === 1 ? TOWN : VILLAGE, rng, primary ? (kind === 2 ? CITY_PRIMARY : kind === 0 ? VILLAGE_PRIMARY : undefined) : undefined);
+      const main = primary || (L.hn !== undefined && MAIN_HW.has(L.hn));
+      const housing = !main && ctx.share !== undefined && ((L.hn !== undefined && HOUSING_HW.has(L.hn)) || ctx.share(p.x, p.z) >= HOUSING_SHARE);
+      let id: string;
+      if (housing) {
+        const blk = Math.floor(s / BLOCK_LEN);
+        id = pick(themeFor(kind === 2 ? CITY_HOUSING : kind === 1 ? TOWN_HOUSING : VILLAGE_HOUSING, L, side, blk), rng);
+      } else id = pick(kind === 2 ? CITY : kind === 1 ? TOWN : VILLAGE, rng, primary ? (kind === 2 ? CITY_PRIMARY : kind === 0 ? VILLAGE_PRIMARY : undefined) : undefined);
       const dim = MODEL_DIMS[id];
       if (!dim) { s += 20; continue; }
       const scale = kind === 0 ? 0.92 + rng() * 0.16 : 1;

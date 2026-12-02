@@ -34,7 +34,9 @@ export interface VertexRef { line: GLine; i: number }
 
 export interface RoadSpot { line: GLine; i: number; x: number; z: number; dx: number; dz: number }
 
-const COARSE = 250;
+/** Size (m) of the coarse grid cells: `cellLines` / the building placer use the same cells. */
+export const GRAPH_CELL = 250;
+const COARSE = GRAPH_CELL;
 const FINE = 6;
 
 export class RoadGraph {
@@ -43,6 +45,54 @@ export class RoadGraph {
   private fine = new Map<number, VertexRef[]>();
 
   get count(): number { return this.lines.size; }
+
+  /** Lines that touch the coarse cell (cx, cz) (cell = GRAPH_CELL m). */
+  cellLines(cx: number, cz: number): GLine[] {
+    return this.coarse.get(key(cx, cz)) ?? [];
+  }
+
+  /** Smallest (distance to a road centre line - its half width) over the roads within `maxD` m of (x, z); `maxD` if none. Negative = on a road. */
+  clearance(x: number, z: number, maxD = 40): number {
+    let best = maxD;
+    const c0x = Math.floor((x - maxD) / COARSE), c1x = Math.floor((x + maxD) / COARSE);
+    const c0z = Math.floor((z - maxD) / COARSE), c1z = Math.floor((z + maxD) / COARSE);
+    for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) {
+      const cell = this.coarse.get(key(cx, cz));
+      if (!cell) continue;
+      for (const L of cell) {
+        for (let i = 0; i + 1 < L.xs.length; i++) {
+          const ax = L.xs[i], az = L.zs[i], sx = L.xs[i + 1] - ax, sz = L.zs[i + 1] - az;
+          const sl2 = sx * sx + sz * sz;
+          if (sl2 < 0.01) continue;
+          const t = Math.max(0, Math.min(1, ((x - ax) * sx + (z - az) * sz) / sl2));
+          const d = Math.hypot(ax + sx * t - x, az + sz * t - z) - L.halfWidth;
+          if (d < best) best = d;
+        }
+      }
+    }
+    return best;
+  }
+
+  /** The point of a road nearest to (x, z) within `maxD` m (bridges and fast roads excluded), or null. */
+  nearestSpot(x: number, z: number, maxD: number): RoadSpot | null {
+    let best: RoadSpot | null = null, bd = maxD;
+    const c0x = Math.floor((x - maxD) / COARSE), c1x = Math.floor((x + maxD) / COARSE);
+    const c0z = Math.floor((z - maxD) / COARSE), c1z = Math.floor((z + maxD) / COARSE);
+    for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) {
+      for (const L of this.coarse.get(key(cx, cz)) ?? []) {
+        if (L.bridge || L.speed >= 20) continue;
+        for (let i = 0; i + 1 < L.xs.length; i++) {
+          const ax = L.xs[i], az = L.zs[i], sx = L.xs[i + 1] - ax, sz = L.zs[i + 1] - az, sl = Math.hypot(sx, sz);
+          if (sl < 0.5) continue;
+          const t = Math.max(0, Math.min(sl, ((x - ax) * sx + (z - az) * sz) / sl));
+          const px = ax + (sx / sl) * t, pz = az + (sz / sl) * t;
+          const d = Math.hypot(px - x, pz - z);
+          if (d < bd) { bd = d; best = { line: L, i, x: px, z: pz, dx: sx / sl, dz: sz / sl }; }
+        }
+      }
+    }
+    return best;
+  }
 
   /** Called for every line of a new tile. */
   add(t: TrafficLine): void {

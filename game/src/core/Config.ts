@@ -231,7 +231,12 @@ export const Config = {
     enabled: true, max: 14, spawnMin: 30, spawnMax: 140, removeDist: 200, interval: 0.8,
   },
   /** PROTOTYPE BUILDING YARD (Step B1): every EVCity building model in a grid. `x`/`z` = world metres of the first one (dry flat land just south-west of the start, checked), `perRow` per row, `gap` m between them. */
-  buildings: { yard: true, x: -500, z: 100, perRow: 8, gap: 20, perFrame: 1 },
+  buildings: {
+    yard: true, x: -500, z: 100, perRow: 8, gap: 20, perFrame: 1,
+    /** BUILDINGS ON THE REAL MAP (Steps B2 / B3): generated rows along the real roads (city / town / village) + civic buildings at district / thana / union centres.
+     *  `loadRadius` / `unloadRadius` (m) around the player, `max` buildings standing at once, `addPerFrame` put up per frame. */
+    auto: true, loadRadius: 550, unloadRadius: 750, max: 450, addPerFrame: 6,
+  },
   /** PROTOTYPE TRAIN (Step R5): one train on the real rails near the player. `speed` m/s, `cars` incl. 2 locomotives, `range` m = drawn / audible, horn every hornMin..hornMax s. */
   trains: { enabled: true, cars: 7, speed: 22, range: 2500, hornMin: 25, hornMax: 60 },
   traffic: {

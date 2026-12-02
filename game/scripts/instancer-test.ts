@@ -1,0 +1,34 @@
+// Headless test of BuildingInstancer (instanced meshes, slots, anchor move). Run: npm run test:inst
+import './dom-stub';
+import * as THREE from 'three';
+import { BuildingInstancer } from '../src/buildings/BuildingInstancer';
+
+let fails = 0;
+const ok = (c: boolean, m: string): void => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails++; };
+const root = new THREE.Group();
+const inst = new BuildingInstancer(root, 8);
+inst.beginFrame();
+const a = inst.add('mud-hut', 91000, 3, -106000, 0.5, 1, 9, 7, 0.4);
+ok(!!a && inst.count === 1, 'a model is built on first use and one building stands');
+const b = inst.add('house-tin', 91020, 3, -106000, 0, 1, 11, 12, 0.4);
+ok(b === null && !inst.isReady('house-tin'), 'second new model in the same frame waits (one model per frame)');
+inst.beginFrame();
+const b2 = inst.add('house-tin', 91020, 3, -106000, 0, 1, 11, 12, 0.4);
+ok(!!b2 && inst.count === 2 && inst.isReady('house-tin'), 'next frame the second model is built');
+const meshes: THREE.InstancedMesh[] = [];
+root.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) meshes.push(o as THREE.InstancedMesh); });
+ok(meshes.length >= 3 && meshes.every((m) => m.count >= 1), `instanced meshes: ${meshes.length}, all have instances`);
+const m4 = new THREE.Matrix4(); const p = new THREE.Vector3();
+meshes[0].getMatrixAt(0, m4); p.setFromMatrixPosition(m4);
+ok(Math.abs(p.x) < 60 && Math.abs(p.z) < 60, `matrices are anchor-relative (small numbers, not 91000): ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+inst.remove(a!);
+ok(inst.count === 1, 'remove frees the building');
+inst.beginFrame();
+const c = inst.add('mud-hut', 91050, 3, -106000, 0, 1, 9, 7, 0.4);
+ok(!!c && c.slots[0] === a!.slots[0], 'a freed slot is reused');
+inst.follow(95000, -106000);
+meshes[0].getMatrixAt(b2!.slots[0] === 0 ? 0 : 0, m4);
+ok(Math.abs(meshes[0].position.x - 95000) < 1, 'anchor moves with the player after 1.2 km');
+inst.dispose();
+console.log(fails ? `${fails} FAIL` : 'ALL OK');
+process.exit(fails ? 1 : 0);

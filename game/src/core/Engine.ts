@@ -19,7 +19,7 @@ import { BoatHUD } from '../ui/BoatHUD';
 import { VehicleModel } from '../vehicles/VehicleModel';
 import { PersonModel, ENGINEER_LOOK, PeopleManager } from '../people';
 import { TrainManager } from '../trains';
-import { BuildingYard } from '../buildings';
+import { BuildingYard, BuildingPlacer, loadCityZone } from '../buildings';
 import { InputManager } from '../input/InputManager';
 import { VoiceManager } from '../audio/VoiceManager';
 import { Environment } from '../environment';
@@ -103,6 +103,8 @@ export class Engine {
   private trains: TrainManager | null = null;
   /** Prototype yard with every EVCity building model (Step B1); null when off. */
   private yard: BuildingYard | null = null;
+  /** Generated buildings along the real roads (Steps B2 / B3); null when off or there are no roads. */
+  private placer: BuildingPlacer | null = null;
   private vehicleMenu: VehicleMenu;
   private voice: VoiceManager;
   private hud: HUD;
@@ -276,6 +278,12 @@ export class Engine {
         hasGround: (x, z) => this.world.terrainPhysics.hasColliderAt(x, z),
         onFoot: () => (this.player.active && this.player.ready && !this.player.inVehicle ? this.player.getWorldPosition(new THREE.Vector3()) : null),
       });
+      if (Config.buildings.auto) {
+        const B = Config.buildings;
+        const placer = new BuildingPlacer({ root: this.world.root, graph, terrain: T, avoid: B.yard ? { x0: B.x - 40, z0: B.z - 40, x1: B.x + 420, z1: B.z + 420 } : undefined });
+        this.placer = placer;
+        void loadCityZone().then((z) => placer.setCityZone(z)).catch(() => placer.setCityZone(null));
+      }
       if (Config.people.enabled) {
         this.people = new PeopleManager({
           scene: this.scene, origin: this.world.origin, terrain: T, graph, vehicles: this.vehicles,
@@ -522,6 +530,7 @@ export class Engine {
     this.people?.update(dt, this.world.playerWorld);
     this.trains?.update(dt, this.world.playerWorld);
     this.yard?.update(Config.buildings.perFrame);
+    this.placer?.update(dt, this.world.playerWorld);
     this.explosions.update(dt);
     this.effects.update(dt);
     this.boats.update(dt, alpha, this.world.playerWorld);
@@ -762,6 +771,7 @@ export class Engine {
     this.people?.dispose();
     this.trains?.dispose();
     this.yard?.dispose();
+    this.placer?.dispose();
     this.explosions.dispose();
     this.effects.dispose();
     this.vehicles.dispose();

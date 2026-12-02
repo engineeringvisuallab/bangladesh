@@ -32,6 +32,12 @@ export class BdPlaces {
   }
 
   get divisions(): Place[] { return this.divs; }
+  /** Every division, district, thana and union as one flat list. */
+  all(): Place[] {
+    const out: Place[] = [...this.divs];
+    for (const a of this.kids.values()) out.push(...a);
+    return out;
+  }
   districtsOf(division: number): Place[] { return this.kids.get(`district:${division}`) ?? []; }
   thanasOf(district: number): Place[] { return this.kids.get(`thana:${district}`) ?? []; }
   unionsOf(thana: number): Place[] { return this.kids.get(`union:${thana}`) ?? []; }

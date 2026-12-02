@@ -25,7 +25,7 @@ export interface RoadProfileSource { tiles: Set<string>; load(key: string): Prom
 export interface ElevatedDeckFile {
   v: number; u: number; e?: number;
   design: { deck: number; thick: number; ramp: number; clear: number; pierStep: number; shoulder: number };
-  decks: { s: number; n: string; hw: number; cw: number; div: number; x: number[]; z: number[]; y: number[] }[];
+  decks: { s: number; n: string; hw: number; cw: number; div: number; /** 1 = ramp / slip road deck that leaves a main deck (step 3), 0 / absent = main carriageway */ r?: number; x: number[]; z: number[]; y: number[] }[];
   piers: number[][];
   lines: Record<string, number[]>;
 }

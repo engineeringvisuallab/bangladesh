@@ -40,3 +40,44 @@ RC-3b: elevated structure game e uthano. Prothome SHUDHU Dhaka Elevated Expressw
 2. Deck e uthe gari chalao (ramp 1:25), deck theke pore jaoyar kono jaygay faka?
 3. Ramp er shuru / shesh e road er sathe mil, F12 Console error, FPS.
 Screenshot / Console text pathao.
+
+---
+
+# RC-3b step 3 - ramp / slip road jora (v0.47)
+
+## Ki dekhlam
+- 4 ta choto chain (3,284 m) shob ek jaygay, deck er dokkhin prante (x 88.7k..89.6k, z -100.3k..-101.2k). Jomi samtal (DEM 12.2 .. 13.6 m), main deck A okhane 9 m uchu (y ~21 m).
+- Chain 0 (1223 m) ar chain 1 (1200 m) A er sathe lage (0.8 m / 2.3 m) = ramp. Chain 2 (581 m) B er shuru te (jekhane deck jomir level e) ar chain 3 (280 m) kono deck e lage na = ground road, ground e thakbe.
+
+## Ki holo
+| Ki | Man |
+|---|---|
+| Ramp chain | chain er ek prant main deck er 15 m er moddhe ar deck jomi theke >= 2.5 m uchu hole |
+| Nose | ramp ta oi jaygay kete deye shuru, jekhane duto deck er majher durotto >= hw main + hw ramp - 0.5 m (7.0 m, chain 0 e 73 m, chain 1 e 72 m kata gelo) |
+| Height | nose e main deck er height (jump 0), tarpor 1:25 (3.94 % design) e nameche, jomi te flat, shesh prante ground road er crown |
+| Chora | 1 lane = 3.65 m + shoulder 1.0 dui pashe, hw 2.83 m |
+| Pillar / parapet / collider | main deck er moto; pillar shudhu ramp er centre line e (median pair na) |
+| Embankment | shudhu jekhane deck jomi theke < 2.5 m (ramp er nichu ang) |
+
+## Songkha
+- Ramp 1: 1150 m, 21.22 m theke 14.06 m (jomi 13.6). Ramp 2: 1128 m, 20.98 m theke 12.66 m (jomi 12.3). Pier 394 (median 287, single 107).
+- Ground e roilo: 581 m + 280 m.
+
+## Profile dip (4.6 m cutting) fix
+- DEM okhane 250 m porjonto samtal 12.3 m. Karon road profile (RD-1): OSM bridge piece er profile duto prante er moddhe sojasuji line, ar oi prante crown 7.6 m. Jei ground road oi prante mile se-o 7.6 e name (game e 4.6 m gorto).
+- Fix: `make_elevated_deck.py fixprof` - chain er prante 150 m er moddhe, jekhane crown DEM er 2 m niche ar jomi samtal, oi vertex = DEM + 0.3 m. 27 vertex, shudhu `game/public/data/roads/prof/z_17_-21.json`. Tobe 1928 / 2220 line e ekhon steepest 5.9 / 6.3 %.
+- Aro dur e onno bridge-flag piece e 7.5 / 7.6 m crown ache (Dhaka er onno jaygay, onno structure), oigulo chhui ni.
+
+## Test (sotti kotha)
+- Python: `selftest` 10/10, `check` ALL OK (ramp grade 3.94 %, junction jump 0.00 / 0.01 m, duto deck overlap nai, ground prante 0.45 / 0.37 m jomi er upor, kokhono DEM er niche na; main deck B shuru ekhon DEM er 0.4 m upor). Main deck grade 4.00 / 4.01 % (1 cm rounding).
+- TS (`test:elevated` e ramp check add kora, `RoadLines.ts` e shudhu `r?: number`): syntax check OK, kintu **AI er sandbox e node_modules nai (three, rapier, vite), tai typecheck / build / test:elevated / test:stream chalano jayni**. Tumi chalao.
+
+## Limit
+- Junction e main deck er parapet kora (continuous), tai gari deck theke ramp e uthte / namte pare na. Parapet khola (opening) = ekta chhoto alada step.
+- Ramp shuru er 72 / 73 m (nose) main deck er sathe ek jaygay; ramp er "gore" shape / taper nai, ramp er shuru e ekta khola mukh.
+- AI traffic ramp e cholbe na. Pillar / parapet box. Songkha shob e:1.
+
+## Dekho (browser e)
+1. Key 0, x 89400 z -100850 (chain 0 er shuru) ar x 89320 z -100340 (chain 1 er shesh): main deck er pashe ramp, nose e height mile?
+2. Ramp ground e namar por road er sathe mil, gorto nai (agey (89460, -101238) e 4.6 m gorto chilo).
+3. F12 Console error, FPS.

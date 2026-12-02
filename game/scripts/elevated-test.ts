@@ -34,10 +34,12 @@ const u = deck.u;
 // ---- the baked file
 const dk = deck.decks.map((d) => {
   let x = 0, z = 0, y = 0;
-  return { n: d.n, hw: d.hw, xs: d.x.map((v) => (x += v) * u), zs: d.z.map((v) => (z += v) * u), ys: d.y.map((v) => (y += v) * u) };
+  return { n: d.n, hw: d.hw, r: d.r === 1, xs: d.x.map((v) => (x += v) * u), zs: d.z.map((v) => (z += v) * u), ys: d.y.map((v) => (y += v) * u) };
 });
 ok(dk.length >= 2, `${dk.length} carriageway decks in the file (${dk.map((d) => d.n).join(' / ')})`);
-for (const d of dk) {
+const mains = dk.filter((d) => !d.r), ramps = dk.filter((d) => d.r);
+ok(mains.length >= 2, `${mains.length} main carriageway decks + ${ramps.length} ramp decks`);
+for (const d of mains) {
   let mx = 0, gap = 0, grade = 0, clear = Infinity, low = 0;
   for (let i = 1; i < d.xs.length; i++) {
     const s = Math.hypot(d.xs[i] - d.xs[i - 1], d.zs[i] - d.zs[i - 1]);
@@ -57,6 +59,27 @@ for (const d of dk) {
   const g0 = ground(d.xs[0], d.zs[0]), g1 = ground(d.xs[d.xs.length - 1], d.zs[d.zs.length - 1]);
   ok(Math.abs(d.ys[0] - g0) < 6 && Math.abs(d.ys[d.ys.length - 1] - g1) < 6, `${d.n}: both ends meet the ground road crown (deck minus DEM ground: ${(d.ys[0] - g0).toFixed(2)} / ${(d.ys[d.ys.length - 1] - g1).toFixed(2)} m; negative = the road is in a cutting)`);
   ok(low > 0, `${d.n}: ${low} points in the two end ramps (about ${(D.deck / D.ramp).toFixed(0)} m each)`);
+}
+// ---- RC-3b step 3: ramps join the main deck (grade <= 4 %, no height jump at the junction, both ends on the ground)
+for (const d of ramps) {
+  let grade = 0, under = Infinity;
+  for (let i = 1; i < d.xs.length; i++) grade = Math.max(grade, Math.abs(d.ys[i] - d.ys[i - 1]) / Math.hypot(d.xs[i] - d.xs[i - 1], d.zs[i] - d.zs[i - 1]));
+  for (let i = 0; i < d.xs.length; i++) under = Math.min(under, d.ys[i] - ground(d.xs[i], d.zs[i]));
+  ok(grade <= D.ramp * 1.02, `${d.n}: steepest piece ${(grade * 100).toFixed(2)} % (design ${D.ramp * 100} %)`);
+  // junction: nearest point of any main deck (every 1 m along it)
+  let best = Infinity, bestY = 0, bestHw = 0;
+  for (const m of mains) for (let i = 0; i + 1 < m.xs.length; i++) {
+    const L = Math.hypot(m.xs[i + 1] - m.xs[i], m.zs[i + 1] - m.zs[i]), n = Math.max(1, Math.round(L));
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = m.xs[i] + (m.xs[i + 1] - m.xs[i]) * t, z = m.zs[i] + (m.zs[i + 1] - m.zs[i]) * t, q = Math.hypot(x - d.xs[0], z - d.zs[0]);
+      if (q < best) { best = q; bestY = m.ys[i] + (m.ys[i + 1] - m.ys[i]) * t; bestHw = m.hw; }
+    }
+  }
+  ok(Math.abs(d.ys[0] - bestY) < 0.05, `${d.n}: no height jump at the junction (ramp ${d.ys[0].toFixed(2)} m, main deck ${bestY.toFixed(2)} m, ${best.toFixed(1)} m apart)`);
+  ok(best >= bestHw + d.hw - 1.0, `${d.n}: ramp and main deck do not overlap (centres ${best.toFixed(1)} m apart, half widths ${bestHw} + ${d.hw})`);
+  const gEnd = ground(d.xs[d.xs.length - 1], d.zs[d.zs.length - 1]), yEnd = d.ys[d.ys.length - 1];
+  ok(yEnd - gEnd > -0.2 && yEnd - gEnd < 1.2, `${d.n}: the ground end meets the ground road (${(yEnd - gEnd).toFixed(2)} m over the DEM ground)`);
+  ok(under > -0.3, `${d.n}: the ramp never goes under the DEM ground (lowest ${under.toFixed(2)} m over it)`);
 }
 ok(deck.piers.length > 100, `${deck.piers.length} piers (median ${deck.piers.filter((p) => p[5] === 1).length})`);
 let pBad = 0;
@@ -88,7 +111,7 @@ let jb = 0;
 for (let i = 0; i + 1 < rl.bridges.length; i++) { const a = rl.bridges[i], b = rl.bridges[i + 1]; const pa = a.pts[a.pts.length - 1], pb = b.pts[0]; if (Math.hypot(pa.x - pb.x, pa.z - pb.z) > 1 && Math.hypot(pa.x - pb.x, pa.z - pb.z) < 200 === false) continue; if (Math.hypot(pa.x - pb.x, pa.z - pb.z) < 0.01 && Math.abs(pa.y - pb.y) > 0.01) jb++; }
 ok(jb === 0, 'pieces share their end points (no height jump)');
 // embankment: low ramp raised, mid deck leaves the ground alone
-const d0 = dk[0], rampI = 3, midI = Math.floor(d0.xs.length / 2);
+const d0 = mains[0], rampI = 3, midI = Math.floor(d0.xs.length / 2);
 const gr = ground(d0.xs[rampI], d0.zs[rampI]), er = bed.apply(d0.xs[rampI], d0.zs[rampI], gr);
 ok(d0.ys[rampI] - gr < E.fillBelow ? er > gr + 0.05 || d0.ys[rampI] - E.bedDrop <= gr + 0.05 : true, `ramp point: ground ${gr.toFixed(2)} -> embankment ${er.toFixed(2)} (deck ${d0.ys[rampI].toFixed(2)})`);
 const gm = ground(d0.xs[midI], d0.zs[midI]), em = bed.apply(d0.xs[midI], d0.zs[midI], gm);

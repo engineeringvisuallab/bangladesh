@@ -248,6 +248,17 @@ export const Config = {
      *  `loadRadius` / `unloadRadius` (m) around the player, `max` buildings standing at once, `addPerFrame` put up per frame. */
     auto: true, loadRadius: 550, unloadRadius: 750, max: 450, addPerFrame: 6,
   },
+  /** SITES (Step A1, world/Sites.ts): hand-designed places from a satellite picture (public/data/sites). Colours 0..1, sizes m, all ESTIMATES (e:1).
+   *  `showDist`: meshes + colliders are made once the player is this close to the site box. `pavedLift`: paved surface over the pad. */
+  sites: {
+    enabled: true, showDist: 3000, pavedLift: 0.06,
+    asphalt: [0.2, 0.2, 0.21] as [number, number, number], concrete: [0.6, 0.6, 0.58] as [number, number, number],
+    runway: [0.16, 0.16, 0.17] as [number, number, number], shoulder: [0.42, 0.41, 0.38] as [number, number, number], overrun: [0.3, 0.29, 0.27] as [number, number, number],
+    white: [0.93, 0.93, 0.9] as [number, number, number],
+    walls: { default: [0.82, 0.8, 0.76], terminal: [0.78, 0.8, 0.82], terminal3: [0.55, 0.65, 0.72], concourse: [0.8, 0.8, 0.78], hangar: [0.7, 0.72, 0.74], cargo: [0.74, 0.7, 0.62], tower: [0.88, 0.87, 0.84] } as Record<string, [number, number, number]>,
+    glass: [0.25, 0.4, 0.5] as [number, number, number], steel: [0.56, 0.58, 0.6] as [number, number, number], tank: [0.9, 0.9, 0.88] as [number, number, number],
+    tower: { shaft: 4, cabR: 7, cabH: 6 },
+  },
   /** PROTOTYPE TRAIN (Step R5): one train on the real rails near the player. `speed` m/s, `cars` incl. 2 locomotives, `range` m = drawn / audible, horn every hornMin..hornMax s. */
   trains: { enabled: true, cars: 7, speed: 22, range: 2500, hornMin: 25, hornMax: 60 },
   traffic: {

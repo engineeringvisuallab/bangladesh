@@ -1,3 +1,4 @@
+import { getSites } from '../world/Sites';
 import { Config } from '../core/Config';
 import type { BdTerrain } from '../terrain/BdTerrain';
 import type { TerrainSample } from '../terrain/Lakes';
@@ -70,6 +71,7 @@ export class TreePlacer {
     const ox = chunkOriginX(cx), oz = chunkOriginZ(cz);
     const map = this.terrain.map, s = this.sample;
     const roadLines = getBdRoadLines();
+    const sites = getSites();
     const lists: number[][] = [];
     for (let k = 0; k < TREE_KIND_COUNT; k++) lists.push([]);
     let any = false;
@@ -82,6 +84,7 @@ export class TreePlacer {
         if (map && (map.land(wx, wz) < 0.9 || map.foreign(wx, wz) > 0.1 || map.sdf(wx, wz) < 30)) continue; // sea, beach edge, other country
         if (this.terrain.riverAt(wx, wz) > 0.03) continue;
         if (this.terrain.roadWeight(wx, wz) > 0.001) continue;
+        if (sites && sites.blocked(wx, wz)) continue; // A1: no trees inside the airport
         if (roadLines && roadLines.nearEdge(wx, wz, V.roadClear)) continue; // real roads: nothing on the road or within roadClear m of its edge
         const hill = this.terrain.hillAt(wx, wz);
         const forest = hill > V.hillMin;

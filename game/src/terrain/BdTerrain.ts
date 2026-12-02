@@ -1,4 +1,5 @@
 import { Config } from '../core/Config';
+import { getSites } from '../world/Sites';
 import { Noise2D } from './Noise';
 import { seabedFactor } from './SeaBed';
 import { BdMap, getBdMap } from './BdMap';
@@ -106,14 +107,20 @@ export class BdTerrain implements ElevationSource {
   /** Terrain height + water at (x, z), with the road embankment / cutting of the real roads (RD-2) on dry land. */
   sample(x: number, z: number, out: TerrainSample): void {
     this.sampleBase(x, z, out);
+    if (!Number.isNaN(out.water)) return;
     const bed = this.bed;
-    if (!bed || !Number.isNaN(out.water)) return;
-    const nat = out.h, to = bed.apply(x, z, nat);
-    if (to === nat) return;
-    const B = bed.opt, rc = this.map ? this.map.river(x, z) : 0;
-    const k = rc <= B.riverFadeFrom ? 1 : 1 - sm(B.riverFadeFrom, B.riverFadeTo, rc); // river banks fade back to the natural ground
-    out.h = nat + (to - nat) * k;
+    if (bed) {
+      const nat = out.h, to = bed.apply(x, z, nat);
+      if (to !== nat) {
+        const B = bed.opt, rc = this.map ? this.map.river(x, z) : 0;
+        const k = rc <= B.riverFadeFrom ? 1 : 1 - sm(B.riverFadeFrom, B.riverFadeTo, rc); // river banks fade back to the natural ground
+        out.h = nat + (to - nat) * k;
+      }
+    }
+    const sites = getSites(); // A1: airport pad = one level height, faded back to the ground over its blend
+    if (sites) { const P = this.padTmp; sites.pad(x, z, P); if (P.w > 0) out.h += (P.y - out.h) * P.w; }
   }
+  private readonly padTmp = { y: 0, w: 0 };
 
   /** Natural terrain height + water at (x, z), WITHOUT the road bed (RC-3b: the elevated decks need the real ground). */
   sampleNatural(x: number, z: number, out: TerrainSample): void { this.sampleBase(x, z, out); }

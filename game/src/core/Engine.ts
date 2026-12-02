@@ -29,6 +29,7 @@ import type { TimeMode } from '../environment/DayNight';
 import { Toast } from '../ui/Toast';
 import { SettingsMenu } from '../ui/SettingsMenu';
 import { HudSettings } from '../ui/HudSettings';
+import { loadSites, setSites } from '../world/Sites';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { DebugPanel } from '../ui/DebugPanel';
 import { ContextGuard } from './ContextGuard';
@@ -160,6 +161,7 @@ export class Engine {
     // thana + union names (4 MB): NOT awaited, the game starts first and the readout adds the two lines when they arrive
     void loadBdFinerRegions().then((f) => setBdFinerRegions(f.thanas, f.unions)).catch(() => undefined);
     void loadBdPlaces().then((p) => setBdPlaces(p)).catch(() => undefined); // the 0-key place menus (division > district > thana > union)
+    setSites(Config.sites.enabled ? await loadSites() : null); // A1: airport (pad height, paved, buildings)
     bootMark('map loaded');
     return new Engine(container, prep.bus, physics);
   }

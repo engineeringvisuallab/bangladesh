@@ -1,3 +1,4 @@
+import { getSites } from './Sites';
 import * as THREE from 'three';
 import { Config } from '../core/Config';
 import type { Bus } from '../core/EventBus';
@@ -117,7 +118,7 @@ export class WorldManager {
   private disposedTotal = 0;
   private unloadingNow = 0;
 
-  constructor(private scene: THREE.Scene, private bus: Bus, physics: PhysicsWorld, sky: SkyUniforms) {
+  constructor(private scene: THREE.Scene, private bus: Bus, private physics: PhysicsWorld, sky: SkyUniforms) {
     this.root.name = 'WorldRoot';
     scene.add(this.root);
     this.water = new WaterMaterial(sky);
@@ -275,6 +276,7 @@ export class WorldManager {
     this.roadLabels?.update(dt, this.playerWorld.x, this.playerWorld.z);
     getBdRailLines()?.update(this.playerWorld.x, this.playerWorld.z, this.root);
     getBdBusStops()?.update(this.playerWorld.x, this.playerWorld.z, this.root);
+    getSites()?.update(this.root, this.playerWorld.x, this.playerWorld.z, this.physics, this.origin); // A1 airport meshes + colliders (once, when near)
     this.borderWall?.update(dt, this.playerWorld.x, this.playerWorld.z);
     if (this.grass && this.grassAssets && this.grassSource) {
       windGust.update(time);

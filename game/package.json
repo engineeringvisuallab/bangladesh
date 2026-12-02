@@ -33,7 +33,8 @@
     "test:bus": "tsx scripts/busstop-test.ts",
     "test:pkg": "tsx scripts/pkg-test.ts",
     "test:bed": "tsx scripts/bed-test.ts",
-    "test:width": "tsx scripts/width-test.ts"
+    "test:width": "tsx scripts/width-test.ts",
+    "test:airport": "tsx scripts/airport-test.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

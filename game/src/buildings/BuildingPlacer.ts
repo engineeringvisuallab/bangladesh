@@ -1,3 +1,4 @@
+import { getSites } from '../world/Sites';
 import * as THREE from 'three';
 import { Config } from '../core/Config';
 import type { TerrainGenerator } from '../terrain';
@@ -193,6 +194,7 @@ export class BuildingPlacer {
   private put(cell: Cell, it: Item): 'ok' | 'skip' | 'wait' {
     const av = this.d.avoid;
     if (av && it.x > av.x0 && it.x < av.x1 && it.z > av.z0 && it.z < av.z1) return 'skip';
+    if (getSites()?.blocked(it.x, it.z)) return 'skip'; // A1: the airport has its own buildings
     const rec: Rec = { x: it.x, z: it.z, hw: it.w / 2, hd: it.d / 2, c: Math.cos(it.yaw), s: Math.sin(it.yaw), r: Math.hypot(it.w, it.d) / 2 };
     const ck = cellKey(Math.floor(it.x / OCC), Math.floor(it.z / OCC));
     const reach = Math.ceil(70 / OCC);

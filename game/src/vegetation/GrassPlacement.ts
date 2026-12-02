@@ -1,3 +1,4 @@
+import { getSites } from '../world/Sites';
 import { Config } from '../core/Config';
 import type { BdTerrain } from '../terrain/BdTerrain';
 import type { TerrainSample } from '../terrain/Lakes';
@@ -49,6 +50,7 @@ class TileGround {
         if (!Number.isNaN(s.water) && s.h < s.water + 0.3) mu = 0; // water and its bank
         else if (s.h < 0.3) mu = 0;
         if (mu > 0 && terrain.roadWeight(x, z) > G.roadMax) mu = 0;
+        if (mu > 0 && getSites()?.paved(x, z)) mu = 0; // A1: no grass on the airport runway / taxiways / aprons
         if (mu > 0 && m) {
           if (m.land(x, z) < 0.5 || m.foreign(x, z) >= 0.5) mu = 0; // sea / outside Bangladesh
           else mu = smooth(G.beachNone, G.beachFull, -m.coast(x, z)); // coast > 0 = sea side, < 0 = inland

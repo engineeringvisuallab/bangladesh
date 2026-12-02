@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { widthMap, type LineWidth, type WidthSource } from './RoadWidth';
 
 /**
  * REAL ROADS (Step 2d + 2g). From public/data/bd_roads.json (made by tools/preprocess/make_bd_roads.py from the BGD_roads shapefile).
@@ -20,7 +21,7 @@ export interface RoadTileIndex { tile: number; classes: string[]; tiles: string[
 /** Road PROFILE tile (public/data/roads/prof/z_<tile>.json, make_road_profiles.py): per line of the road tile, the crown height of every vertex in `u` m, delta coded (first value absolute). */
 export interface ProfFile { v: number; u: number; z: number[][] }
 export interface RoadProfileSource { tiles: Set<string>; load(key: string): Promise<ProfFile | null> }
-export interface RoadTileSource { index: RoadTileIndex; load(key: string): Promise<RoadLineFile | null>; /** Profiles (RD-2): the road bed is built from them; absent = roads stay flat on the ground. */ profile?: RoadProfileSource }
+export interface RoadTileSource { index: RoadTileIndex; load(key: string): Promise<RoadLineFile | null>; /** W1 width records of the highway lines (roads/width_hw.json); absent = every road uses the class half width. */ widths?: WidthSource; /** Profiles (RD-2): the road bed is built from them; absent = roads stay flat on the ground. */ profile?: RoadProfileSource }
 /** What the road bed (world/RoadBed.ts) offers the road lines: every profiled line is handed over when its tile arrives (rank: smaller = higher class). */
 export interface BedSink { addLine(rank: number, hw: number, xs: ArrayLike<number>, zs: ArrayLike<number>, crown: ArrayLike<number>): void }
 
@@ -30,8 +31,8 @@ const HW_RANK: Record<string, number> = {
   track: 4, path: 5, footway: 5, cycleway: 5, steps: 5, pedestrian: 5, bridleway: 5,
 };
 
-interface Seg { ax: number; az: number; bx: number; bz: number; len: number; c: number; n: number; li: number; d0: number; minX: number; maxX: number; minZ: number; maxZ: number }
-interface Line { c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
+interface Seg { hw: number; ax: number; az: number; bx: number; bz: number; len: number; c: number; n: number; li: number; d0: number; minX: number; maxX: number; minZ: number; maxZ: number }
+interface Line { hw: number; w: LineWidth | null; c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
 
 /** Class colours of the centre lines: primary red, secondary yellow, other road white, trail grey. */
 export const COLOURS: [number, number, number][] = [[1, 0.23, 0.19], [1, 0.84, 0.04], [0.95, 0.95, 0.95], [0.6, 0.63, 0.66]];
@@ -74,6 +75,10 @@ export interface RoadSurfaceOptions {
   concrete: [number, number, number];
   /** Roads with at least this half width get centre + edge lines. */
   linesFrom: number;
+  /** W1 (roads with a width record): widest formation half width the ribbon can have (m, sizes the search grid), paved shoulder colour, lane divider dash length and period (m). */
+  maxHalf: number;
+  shoulderColour: [number, number, number];
+  laneDash: { len: number; period: number };
   bridge: BridgeOptions;
 }
 
@@ -82,7 +87,7 @@ export interface RoadLineOptions { width: number; lift: number; step: number; tr
 export interface BridgePt { x: number; y: number; z: number }
 /** One bridge: `pts` = the centre of the deck top every `piece` m, from the foot of one ramp to the foot of the other. */
 export interface Bridge {
-  line: number; cls: number; hw: number; d0: number; d1: number; pts: BridgePt[];
+  line: number; cls: number; hw: number; /** Carriageway width (0 = no width record) and divided flag (W1). */ cw: number; div: boolean; d0: number; d1: number; pts: BridgePt[];
   minX: number; maxX: number; minZ: number; maxZ: number;
 }
 
@@ -124,7 +129,7 @@ export class RoadLines {
     this.classes = f?.classes ?? tiles?.index.classes ?? [];
     this.names = [];
     const S = opt.surface;
-    this.reach = Math.max(...S.halfWidth) + S.shoulder;
+    this.reach = Math.max(...S.halfWidth, S.maxHalf) + S.shoulder;
     this.tiles = tiles;
     if (tiles) for (const k of tiles.index.tiles) this.tileSet.add(k);
     if (f) this.addFile(f);
@@ -134,7 +139,7 @@ export class RoadLines {
   setBed(b: BedSink | null): void { this.bed = b; }
 
   /** Adds the lines of one file / tile; with `prof` (the profile tile) the lines also go to the road bed. Names are merged into the shared list. */
-  addFile(f: RoadLineFile, prof: ProfFile | null = null): void {
+  addFile(f: RoadLineFile, prof: ProfFile | null = null, wid: Map<number, LineWidth> | null = null): void {
     const nameMap = (f.names ?? []).map((nm) => {
       let i = this.nameIdx.get(nm);
       if (i === undefined) { i = this.names.length; this.names.push(nm); this.nameIdx.set(nm, i); }
@@ -144,16 +149,18 @@ export class RoadLines {
     for (let k = 0; k < f.lines.length; k++) {
       const l = f.lines[k];
       if (l.c === 3 && !this.opt.trails) continue;
-      if (prof && this.bed) this.addToBed(l, prof.z[k], prof.u, hwNames);
+      const w = wid?.get(k) ?? null;
+      const hw = w ? w.hw : this.halfWidth(l.c); // W1: highway lines have their own width, all other roads the class half width
+      if (prof && this.bed) this.addToBed(l, prof.z[k], prof.u, hwNames, hw);
       const li = this.lines.length;
-      const line: Line = { c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
+      const line: Line = { hw, w, c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
       this.lines.push(line);
       let x = l.p[0], z = l.p[1];
       for (let i = 2; i + 1 < l.p.length; i += 2) {
         const nx = x + l.p[i], nz = z + l.p[i + 1];
         const len = Math.hypot(nx - x, nz - z);
         if (len > 0.01) {
-          const seg: Seg = { ax: x, az: z, bx: nx, bz: nz, len, c: l.c, n: l.n !== undefined && l.n >= 0 ? nameMap[l.n] : -1, li, d0: line.length, minX: Math.min(x, nx), maxX: Math.max(x, nx), minZ: Math.min(z, nz), maxZ: Math.max(z, nz) };
+          const seg: Seg = { hw, ax: x, az: z, bx: nx, bz: nz, len, c: l.c, n: l.n !== undefined && l.n >= 0 ? nameMap[l.n] : -1, li, d0: line.length, minX: Math.min(x, nx), maxX: Math.max(x, nx), minZ: Math.min(z, nz), maxZ: Math.max(z, nz) };
           const si = this.segs.length;
           this.segs.push(seg);
           this.addToGrid(si, seg);
@@ -167,7 +174,7 @@ export class RoadLines {
   }
 
   /** One profiled line -> road bed: vertices from `l.p` (first absolute, then deltas), crown from the delta coded profile `q` (units of `u` m). */
-  private addToBed(l: RoadLineFile['lines'][number], q: number[] | undefined, u: number, hwNames: string[] | undefined): void {
+  private addToBed(l: RoadLineFile['lines'][number], q: number[] | undefined, u: number, hwNames: string[] | undefined, hw: number): void {
     const n = l.p.length >> 1;
     if (!q || q.length !== n || n < 2) return;
     const xs = new Float64Array(n), zs = new Float64Array(n), cr = new Float64Array(n);
@@ -176,7 +183,7 @@ export class RoadLines {
     for (let i = 1; i < n; i++) { x += l.p[i * 2]; z += l.p[i * 2 + 1]; y += q[i]; xs[i] = x; zs[i] = z; cr[i] = y * u; }
     const name = l.h !== undefined && hwNames ? hwNames[l.h] : undefined;
     const rank = (name !== undefined ? HW_RANK[name] : undefined) ?? (l.c <= 0 ? 0 : l.c === 1 ? 2 : 3);
-    this.bed!.addLine(rank, this.halfWidth(l.c), xs, zs, cr);
+    this.bed!.addLine(rank, hw, xs, zs, cr);
     this.bedLines++;
   }
 
@@ -198,7 +205,9 @@ export class RoadLines {
       if (st === 'loading') continue;
       this.tileState.set(k, 'loading');
       const pf = src.profile && src.profile.tiles.has(k) ? src.profile.load(k).catch(() => null) : Promise.resolve(null); // the profile tile comes with the road tile (RD-2)
-      Promise.all([src.load(k), pf]).then(([file, prof]) => { if (file) this.addFile(file, prof); }).catch(() => undefined).finally(() => { this.tileState.set(k, 'done'); });
+      const wr = src.widths?.tiles[k];
+      const wid = wr ? widthMap(wr, src.widths!.u) : null;
+      Promise.all([src.load(k), pf]).then(([file, prof]) => { if (file) this.addFile(file, prof, wid); }).catch(() => undefined).finally(() => { this.tileState.set(k, 'done'); });
     }
     return ready;
   }
@@ -247,6 +256,24 @@ export class RoadLines {
     return cls < 0 ? null : { cls, name: this.nameOf(nm, cls), dist: best };
   }
 
+  /** W1: width record (lanes, carriageway, shoulders, source, confidence) of the nearest line within `maxDist` m; null when no road is near or that road has none (only motorway / trunk / primary have one). */
+  widthInfoAt(x: number, z: number, maxDist = 25): LineWidth | null {
+    let best = maxDist, w: LineWidth | null = null;
+    const n = Math.ceil(maxDist / CELL);
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (let ix = cx - n; ix <= cx + n; ix++) for (let iz = cz - n; iz <= cz + n; iz++) {
+      const cell = this.grid.get(key(ix, iz));
+      if (!cell) continue;
+      for (const si of cell) {
+        const sg = this.segs[si];
+        if (x < sg.minX - maxDist || x > sg.maxX + maxDist || z < sg.minZ - maxDist || z > sg.maxZ + maxDist) continue;
+        const d = this.distTo(sg, x, z);
+        if (d < best) { best = d; w = this.lines[sg.li].w; }
+      }
+    }
+    return w;
+  }
+
   /** 0..1: 1 on the paved road, falling to 0 over the verge (`shoulder` m). Used by the ground shader, grass, trees and the surface kind under the wheels. */
   surfaceWeight(x: number, z: number): number {
     const cell = this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
@@ -255,7 +282,7 @@ export class RoadLines {
     let w = 0;
     for (const si of cell) {
       const s = this.segs[si];
-      const hw = this.halfWidth(s.c);
+      const hw = s.hw;
       const r = hw + sh;
       if (x < s.minX - r || x > s.maxX + r || z < s.minZ - r || z > s.maxZ + r) continue;
       const d = this.distTo(s, x, z);
@@ -272,7 +299,7 @@ export class RoadLines {
     if (!cell) return false;
     for (const si of cell) {
       const s = this.segs[si];
-      const r = this.halfWidth(s.c) + margin;
+      const r = s.hw + margin;
       if (x < s.minX - r || x > s.maxX + r || z < s.minZ - r || z > s.maxZ + r) continue;
       if (this.distTo(s, x, z) < r) return true;
     }
@@ -442,8 +469,8 @@ export class RoadLines {
       pts.push({ x: p.x, y, z: p.z });
       minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
     }
-    const hw = this.halfWidth(L.c);
-    return { line: li, cls: L.c, hw, d0: e.d0, d1: e.d1, pts, minX: minX - hw - 2, maxX: maxX + hw + 2, minZ: minZ - hw - 2, maxZ: maxZ + hw + 2 };
+    const hw = L.hw;
+    return { line: li, cls: L.c, hw, cw: L.w ? L.w.cw : 0, div: L.w ? L.w.divided : false, d0: e.d0, d1: e.d1, pts, minX: minX - hw - 2, maxX: maxX + hw + 2, minZ: minZ - hw - 2, maxZ: maxZ + hw + 2 };
   }
 
   private inBridge(L: Line, d: number): boolean {
@@ -481,8 +508,9 @@ export class RoadLines {
     };
     for (const s of segs) {
       const L = this.lines[s.li];
-      const hw = this.halfWidth(s.c);
-      const lines = lod === 0 && hw >= SF.linesFrom;
+      const hw = s.hw;
+      const W = L.w; // W1: highway line with a width record (carriageway + shoulders + lane marking)
+      const lines = lod === 0 && (W !== null || hw >= SF.linesFrom);
       const dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len, nx = -dz, nz = dx;
       for (let t = 0; t < s.len; t += step) {
         const px = s.ax + dx * t, pz = s.az + dz * t;
@@ -494,8 +522,43 @@ export class RoadLines {
         const hL0 = heightAt(px + nx * hw, pz + nz * hw) + lift, hR0 = heightAt(px - nx * hw, pz - nz * hw) + lift;
         const hL1 = heightAt(qx + nx * hw, qz + nz * hw) + lift, hR1 = heightAt(qx - nx * hw, qz - nz * hw) + lift;
         const P = (x: number, z: number, h: number): number[] => [x - ox, h, z - oz];
-        quad(P(px + nx * hw, pz + nz * hw, hL0), P(px - nx * hw, pz - nz * hw, hR0), P(qx + nx * hw, qz + nz * hw, hL1), P(qx - nx * hw, qz - nz * hw, hR1), SF.asphalt);
+        if (W) { // carriageway in asphalt, a paved shoulder on each side in its own colour (same plane, no overlap)
+          const c2 = W.cw / 2;
+          const hs = (lat: number, a: number, b: number): number => a + (b - a) * ((hw - lat) / (2 * hw));
+          const band = (l1: number, l0: number, k: [number, number, number]): void => quad(
+            P(px + nx * l1, pz + nz * l1, hs(l1, hL0, hR0)), P(px + nx * l0, pz + nz * l0, hs(l0, hL0, hR0)),
+            P(qx + nx * l1, qz + nz * l1, hs(l1, hL1, hR1)), P(qx + nx * l0, qz + nz * l0, hs(l0, hL1, hR1)), k);
+          band(c2, -c2, SF.asphalt);
+          if (hw > c2 + 0.01) { band(hw, c2, SF.shoulderColour); band(-c2, -hw, SF.shoulderColour); }
+        } else {
+          quad(P(px + nx * hw, pz + nz * hw, hL0), P(px - nx * hw, pz - nz * hw, hR0), P(qx + nx * hw, qz + nz * hw, hL1), P(qx - nx * hw, qz - nz * hw, hR1), SF.asphalt);
+        }
         if (!lines) continue;
+        if (W) { // lane marking: white edge lines, white dashed lane dividers, yellow centre line on a two-way road (double from 4 lanes), none between the carriageways of a divided road
+          const c2 = W.cw / 2, laneW = W.cw / W.lanes;
+          const mark = (o: number, w: number, k: [number, number, number], ta: number, tb: number): void => {
+            const ax = s.ax + dx * ta, az = s.az + dz * ta, bx = s.ax + dx * tb, bz = s.az + dz * tb;
+            const l0 = o + w / 2, r0 = o - w / 2;
+            const hh = (x: number, z: number, lat: number): number => heightAt(x + nx * lat, z + nz * lat) + lift + 0.02;
+            quad(P(ax + nx * l0, az + nz * l0, hh(ax, az, l0)), P(ax + nx * r0, az + nz * r0, hh(ax, az, r0)), P(bx + nx * l0, bz + nz * l0, hh(bx, bz, l0)), P(bx + nx * r0, bz + nz * r0, hh(bx, bz, r0)), k);
+          };
+          const D = SF.laneDash;
+          const dash = (o: number): void => {
+            for (let ds = Math.floor((s.d0 + t) / D.period) * D.period - s.d0; ds < t1; ds += D.period) {
+              const ta = Math.max(t, ds), tb = Math.min(t1, ds + D.len);
+              if (tb > ta + 0.05) mark(o, 0.12, SF.lineEdge, ta, tb);
+            }
+          };
+          mark(c2 - 0.2, 0.15, SF.lineEdge, t, t1);
+          mark(-(c2 - 0.2), 0.15, SF.lineEdge, t, t1);
+          for (let n = 1; n < W.lanes; n++) {
+            const o = -c2 + n * laneW;
+            if (!W.divided && W.lanes % 2 === 0 && n === W.lanes / 2) {
+              if (W.lanes >= 4) { mark(o + 0.12, 0.1, SF.lineCentre, t, t1); mark(o - 0.12, 0.1, SF.lineCentre, t, t1); } else mark(o, 0.14, SF.lineCentre, t, t1);
+            } else dash(o);
+          }
+          continue;
+        }
         // a strip at lateral offset `o` (m, + = left) and width `w`, 2 cm above the asphalt
         const strip = (o: number, w: number, k: [number, number, number]): void => {
           const f = (lat: number, hA: number, hB: number): number => hA + (hB - hA) * ((hw - lat) / (2 * hw));
@@ -566,10 +629,11 @@ export class RoadLines {
         box(a.x, a.z, b.x, b.z, -hw, hw, a.y - T, a.y, b.y - T, b.y, SF.concrete, SF.asphalt); // deck slab, asphalt on top
         box(a.x, a.z, b.x, b.z, hw - B.railW, hw, a.y, a.y + B.rail, b.y, b.y + B.rail, SF.concrete, SF.concrete); // railings
         box(a.x, a.z, b.x, b.z, -hw, -hw + B.railW, a.y, a.y + B.rail, b.y, b.y + B.rail, SF.concrete, SF.concrete);
-        if (hw >= SF.linesFrom) {
-          lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, 0, 0.14, SF.lineCentre);
-          lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, hw - 0.9, 0.12, SF.lineEdge);
-          lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, -(hw - 0.9), 0.12, SF.lineEdge);
+        if (br.cw > 0 || hw >= SF.linesFrom) {
+          const edge = br.cw > 0 ? br.cw / 2 - 0.2 : hw - 0.9; // W1: edge lines on the carriageway edge, no centre line between the carriageways of a divided road
+          if (!br.div) lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, 0, 0.14, SF.lineCentre);
+          lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, edge, 0.12, SF.lineEdge);
+          lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, -edge, 0.12, SF.lineEdge);
         }
         if (j % Math.max(1, Math.round(B.pierStep / Math.max(1, plen))) === 0) { // a pier down to the ground / river bed
           const g = heightAt(a.x, a.z), bottom = a.y - T;

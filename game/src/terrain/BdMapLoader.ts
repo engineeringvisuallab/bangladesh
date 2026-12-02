@@ -7,6 +7,7 @@ import { BdRegions, type RegionFile } from './BdRegions';
 import type { ProfFile, RoadLineFile, RoadProfileSource, RoadTileIndex, RoadTileSource } from '../roads/RoadLines';
 import { BdPlaces, type PlaceFile } from './BdPlaces';
 import type { BorderFile } from '../world/BorderWall';
+import type { WidthSource } from '../roads/RoadWidth';
 
 async function pixels(url: string): Promise<Uint8ClampedArray> {
   const res = await fetch(url);
@@ -97,9 +98,15 @@ export async function loadBdRoadTiles(): Promise<RoadTileSource | null> {
         }
       }
     } catch { /* no profiles */ }
+    let widths: WidthSource | undefined; // W1 highway widths (roads/width_hw.json): without them every road uses the class half width
+    try {
+      const wr = await fetch(`${base}data/roads/width_hw.json`);
+      if (wr.ok) { const wj = (await wr.json()) as WidthSource; if (wj && wj.tiles && typeof wj.u === 'number') widths = wj; }
+    } catch { /* no widths */ }
     return {
       index,
       profile,
+      widths,
       load: async (key: string) => {
         const t = await fetch(`${base}data/roads/r_${key}.json`);
         return t.ok ? ((await t.json()) as RoadLineFile) : null;

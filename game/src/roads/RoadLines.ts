@@ -16,8 +16,19 @@ import * as THREE from 'three';
 export interface RoadLineFile { classes: string[]; names?: string[]; lines: { c: number; m: number; p: number[]; n?: number; b?: number; l?: number; h?: number }[] }
 
 /** Road TILES (make_bd_road_tiles.py): public/data/roads/index.json + r_<ix>_<iz>.json. The game loads only the tiles near the player. */
-export interface RoadTileIndex { tile: number; classes: string[]; tiles: string[] }
-export interface RoadTileSource { index: RoadTileIndex; load(key: string): Promise<RoadLineFile | null> }
+export interface RoadTileIndex { tile: number; classes: string[]; tiles: string[]; /** OSM highway type names, index = line `h` (index.json). */ highway?: string[] }
+/** Road PROFILE tile (public/data/roads/prof/z_<tile>.json, make_road_profiles.py): per line of the road tile, the crown height of every vertex in `u` m, delta coded (first value absolute). */
+export interface ProfFile { v: number; u: number; z: number[][] }
+export interface RoadProfileSource { tiles: Set<string>; load(key: string): Promise<ProfFile | null> }
+export interface RoadTileSource { index: RoadTileIndex; load(key: string): Promise<RoadLineFile | null>; /** Profiles (RD-2): the road bed is built from them; absent = roads stay flat on the ground. */ profile?: RoadProfileSource }
+/** What the road bed (world/RoadBed.ts) offers the road lines: every profiled line is handed over when its tile arrives (rank: smaller = higher class). */
+export interface BedSink { addLine(rank: number, hw: number, xs: ArrayLike<number>, zs: ArrayLike<number>, crown: ArrayLike<number>): void }
+
+/** Rank of an OSM highway type for the road bed overlap (mirrors `osm` + class order of public/data/road_design.json: 0 highway ... 5 footpath; lower wins). */
+const HW_RANK: Record<string, number> = {
+  motorway: 0, trunk: 0, primary: 0, secondary: 1, tertiary: 2, unclassified: 3, residential: 3, living_street: 3, service: 3, road: 3,
+  track: 4, path: 5, footway: 5, cycleway: 5, steps: 5, pedestrian: 5, bridleway: 5,
+};
 
 interface Seg { ax: number; az: number; bx: number; bz: number; len: number; c: number; n: number; li: number; d0: number; minX: number; maxX: number; minZ: number; maxZ: number }
 interface Line { c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
@@ -104,6 +115,9 @@ export class RoadLines {
   private tiles: RoadTileSource | null;
   private tileSet = new Set<string>();
   private tileState = new Map<string, 'loading' | 'done'>();
+  private bed: BedSink | null = null;
+  /** Lines handed to the road bed (debug / tests). */
+  bedLines = 0;
 
   /** `f` = one whole file (old bd_roads.json) or null; `tiles` = on-demand tiles (the game loads only what is near the player). */
   constructor(f: RoadLineFile | null, private opt: RoadLineOptions, tiles: RoadTileSource | null = null) {
@@ -116,15 +130,21 @@ export class RoadLines {
     if (f) this.addFile(f);
   }
 
-  /** Adds the lines of one file / tile. Names are merged into the shared list. */
-  addFile(f: RoadLineFile): void {
+  /** Road bed (RD-2): profiled lines are handed to it. */
+  setBed(b: BedSink | null): void { this.bed = b; }
+
+  /** Adds the lines of one file / tile; with `prof` (the profile tile) the lines also go to the road bed. Names are merged into the shared list. */
+  addFile(f: RoadLineFile, prof: ProfFile | null = null): void {
     const nameMap = (f.names ?? []).map((nm) => {
       let i = this.nameIdx.get(nm);
       if (i === undefined) { i = this.names.length; this.names.push(nm); this.nameIdx.set(nm, i); }
       return i;
     });
-    for (const l of f.lines) {
+    const hwNames = this.tiles?.index.highway;
+    for (let k = 0; k < f.lines.length; k++) {
+      const l = f.lines[k];
       if (l.c === 3 && !this.opt.trails) continue;
+      if (prof && this.bed) this.addToBed(l, prof.z[k], prof.u, hwNames);
       const li = this.lines.length;
       const line: Line = { c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
       this.lines.push(line);
@@ -146,6 +166,20 @@ export class RoadLines {
     this.version++;
   }
 
+  /** One profiled line -> road bed: vertices from `l.p` (first absolute, then deltas), crown from the delta coded profile `q` (units of `u` m). */
+  private addToBed(l: RoadLineFile['lines'][number], q: number[] | undefined, u: number, hwNames: string[] | undefined): void {
+    const n = l.p.length >> 1;
+    if (!q || q.length !== n || n < 2) return;
+    const xs = new Float64Array(n), zs = new Float64Array(n), cr = new Float64Array(n);
+    let x = l.p[0], z = l.p[1], y = q[0];
+    xs[0] = x; zs[0] = z; cr[0] = y * u;
+    for (let i = 1; i < n; i++) { x += l.p[i * 2]; z += l.p[i * 2 + 1]; y += q[i]; xs[i] = x; zs[i] = z; cr[i] = y * u; }
+    const name = l.h !== undefined && hwNames ? hwNames[l.h] : undefined;
+    const rank = (name !== undefined ? HW_RANK[name] : undefined) ?? (l.c <= 0 ? 0 : l.c === 1 ? 2 : 3);
+    this.bed!.addLine(rank, this.halfWidth(l.c), xs, zs, cr);
+    this.bedLines++;
+  }
+
   /**
    * True when every road tile that touches the rectangle (+ a margin for the ribbon / bridges) is loaded; starts loading the missing ones.
    * Chunks are built only when this is true, so a chunk never misses its roads. Without tiles (one whole file) it is always true.
@@ -163,7 +197,8 @@ export class RoadLines {
       ready = false;
       if (st === 'loading') continue;
       this.tileState.set(k, 'loading');
-      src.load(k).then((file) => { if (file) this.addFile(file); }).catch(() => undefined).finally(() => { this.tileState.set(k, 'done'); });
+      const pf = src.profile && src.profile.tiles.has(k) ? src.profile.load(k).catch(() => null) : Promise.resolve(null); // the profile tile comes with the road tile (RD-2)
+      Promise.all([src.load(k), pf]).then(([file, prof]) => { if (file) this.addFile(file, prof); }).catch(() => undefined).finally(() => { this.tileState.set(k, 'done'); });
     }
     return ready;
   }

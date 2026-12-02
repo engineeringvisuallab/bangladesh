@@ -1,6 +1,6 @@
 {
- "v": 2,
- "note": "RD-1b road design table (ESTIMATES; highway 3-10 m and village 0.5-2 m are the USER's numbers, the classes in between are interpolated). h = typical crown above the smoothed natural ground (m), hMin / hMax = range. The height changes with the land: below `lowM` m above sea (tidal land, haor, chor) it rises towards hMax, from `hillFromM` to `hillFullM` m (hill land) it falls towards hMin; bridge / flyover approaches reach hMax (RD-3). grade = max slope (m/m), window = smoothing window (m), slope = embankment side slope 1:slope (game, RD-2). Read by tools/preprocess/make_road_profiles.py (and by the game from RD-2). Change a number, run the tool again.",
+ "v": 3,
+ "note": "RD-2 road design table (ESTIMATES). THREE height rules, same for the whole country (Shimabari is NOT special): (1) CITY (zones.city): every road sits almost at ground level (h per class below), smoothing window x windowMul; (2) OUTSIDE CITY on plain land: the class table (h = typical crown above the smoothed ground in m, hMin / hMax = range: highway 3-10 m ... village road 0.5-2 m); low wet land (below terrainRule.lowM m above sea: tidal land, haor, chor) rises towards hMax; (3) HILL land (zones.hill, from the hill map bd_b.png = hill height above the valley floor): the road follows the hill (small h, short window, steeper grade limit, so it is partly cut and partly filled). Zones blend smoothly: the road height changes gradually from city edge to open land and from plain to hill. grade = max slope (m/m), window = smoothing window (m), slope = embankment side slope 1:slope. Read by tools/preprocess/make_road_profiles.py (zones: make_road_zones.py); the cross section (shoulder, slopes, cutting) is in the game: Config.roadBed, world/RoadBed.ts. Change a number, run the tools again.",
  "step": 10,
  "rampGrade": 0.0667,
  "snapM": 5,
@@ -81,8 +81,200 @@
   "bridleway": 5
  },
  "terrainRule": {
-  "lowM": 3,
-  "hillFromM": 25,
-  "hillFullM": 75
+  "lowM": 3
+ },
+ "zones": {
+  "city": {
+   "densFrom": 6.0,
+   "densFull": 11.0,
+   "h": [
+    0.4,
+    0.35,
+    0.3,
+    0.25,
+    0.2,
+    0.15
+   ],
+   "windowMul": 0.5,
+   "discs": [
+    {
+     "name": "Dhaka",
+     "lat": 23.78,
+     "lon": 90.4,
+     "r": 11
+    },
+    {
+     "name": "Narayanganj",
+     "lat": 23.62,
+     "lon": 90.5,
+     "r": 4
+    },
+    {
+     "name": "Gazipur",
+     "lat": 23.99,
+     "lon": 90.42,
+     "r": 4
+    },
+    {
+     "name": "Savar",
+     "lat": 23.85,
+     "lon": 90.26,
+     "r": 3
+    },
+    {
+     "name": "Chattogram",
+     "lat": 22.34,
+     "lon": 91.82,
+     "r": 7
+    },
+    {
+     "name": "Khulna",
+     "lat": 22.82,
+     "lon": 89.55,
+     "r": 5
+    },
+    {
+     "name": "Rajshahi",
+     "lat": 24.37,
+     "lon": 88.6,
+     "r": 4.5
+    },
+    {
+     "name": "Sylhet",
+     "lat": 24.9,
+     "lon": 91.87,
+     "r": 4
+    },
+    {
+     "name": "Barishal",
+     "lat": 22.7,
+     "lon": 90.37,
+     "r": 4
+    },
+    {
+     "name": "Rangpur",
+     "lat": 25.75,
+     "lon": 89.25,
+     "r": 4
+    },
+    {
+     "name": "Mymensingh",
+     "lat": 24.75,
+     "lon": 90.4,
+     "r": 4
+    },
+    {
+     "name": "Comilla",
+     "lat": 23.46,
+     "lon": 91.18,
+     "r": 3.5
+    },
+    {
+     "name": "Jashore",
+     "lat": 23.17,
+     "lon": 89.21,
+     "r": 3.5
+    },
+    {
+     "name": "Bogura",
+     "lat": 24.85,
+     "lon": 89.37,
+     "r": 3.5
+    },
+    {
+     "name": "Dinajpur",
+     "lat": 25.63,
+     "lon": 88.64,
+     "r": 3
+    },
+    {
+     "name": "Pabna",
+     "lat": 24.0,
+     "lon": 89.24,
+     "r": 3
+    },
+    {
+     "name": "Tangail",
+     "lat": 24.25,
+     "lon": 89.92,
+     "r": 3
+    },
+    {
+     "name": "Faridpur",
+     "lat": 23.6,
+     "lon": 89.84,
+     "r": 3
+    },
+    {
+     "name": "Cox's Bazar",
+     "lat": 21.45,
+     "lon": 91.98,
+     "r": 3
+    },
+    {
+     "name": "Narsingdi",
+     "lat": 23.92,
+     "lon": 90.72,
+     "r": 2.5
+    },
+    {
+     "name": "Brahmanbaria",
+     "lat": 23.96,
+     "lon": 91.11,
+     "r": 2.5
+    },
+    {
+     "name": "Kushtia",
+     "lat": 23.9,
+     "lon": 89.12,
+     "r": 2.5
+    },
+    {
+     "name": "Noakhali",
+     "lat": 22.87,
+     "lon": 91.1,
+     "r": 2.5
+    },
+    {
+     "name": "Feni",
+     "lat": 23.02,
+     "lon": 91.4,
+     "r": 2.5
+    },
+    {
+     "name": "Jamalpur",
+     "lat": 24.92,
+     "lon": 89.94,
+     "r": 2.5
+    },
+    {
+     "name": "Saidpur",
+     "lat": 25.78,
+     "lon": 88.9,
+     "r": 2.5
+    }
+   ]
+  },
+  "hill": {
+   "from": 12,
+   "full": 40,
+   "h": [
+    0.8,
+    0.6,
+    0.5,
+    0.4,
+    0.3,
+    0.2
+   ],
+   "windowMul": 0.5,
+   "grade": [
+    0.09,
+    0.1,
+    0.12,
+    0.14,
+    0.18,
+    0.25
+   ]
+  }
  }
 }

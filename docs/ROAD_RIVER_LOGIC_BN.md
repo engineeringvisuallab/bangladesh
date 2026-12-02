@@ -1,5 +1,17 @@
 # ROAD + RIVER DESIGN LOGIC (RD) - puro desh, terrain onujayi (v0.33)
 
+## RD-2 UPDATE (v0.35, 2026-12-02) - READ THIS FIRST (it replaces the old numbers in sections 0-3 below)
+User decision: **ONE road design system for the whole country. Shimabari is NOT special** (no separate Shimabari road package / heights). Three height rules:
+| Zone | Road height above the ground | Where it comes from |
+|---|---|---|
+| **City** | almost ground level, all classes about the same: highway 0.4, regional 0.35, upazila 0.3, village 0.25, kacha 0.2, footpath 0.15 m | `roads/city_zone.png` (0..1 per 500 m cell, `tools/preprocess/make_road_zones.py`) = OSM road density (smoothstep 6..11 km road per km2) OR a named city disc (25 cities in `road_design.json zones.city.discs`) |
+| **Open land outside the city** | class table: highway 3-10 m (typical 4.5), regional 2-7 (3.2), upazila 1.2-4 (2.0), village 0.5-2 (1.0), kacha 0.3-1, footpath 0.2-0.5; low wet land (< 3 m above sea) rises towards the max | `road_design.json classes` |
+| **Hill** | follows the hill: small height (0.8 / 0.6 / 0.5 / 0.4 / 0.3 / 0.2 m), half the smoothing window, steeper grade limit (9 / 10 / 12 / 14 / 18 / 25 %): partly cut, partly filled | hill weight = smoothstep(12..40 m) of `bd_b.png` R (hill height above the valley floor, from the DEM) |
+Zones **blend** smoothly: `h = (1-city) * ((1-hill) * open + hill * hillH) + city * cityH`; smoothing window and grade limit blend the same way. No data downloaded (sandbox has no OSM access): the DEM (Copernicus GLO-90) is the hill data; better data (FABDEM, city boundary file) replaces it later.
+Solver: `tools/preprocess/make_road_profiles.py` (junction rule unchanged). Whole country: `RUN_ALL_ROAD_PROFILES.bat` (zones + `all --force` + selftest, about 10 minutes). Output `game/public/data/roads/prof/z_<tile>.json` + `index.json`.
+**Game** (`world/RoadBed.ts`, `Config.roadBed`, `roads/RoadLines.ts`, `terrain/BdTerrain.ts`, `terrain/BdMapLoader.ts`): the profile tile arrives with its road tile; every line goes to the road bed; terrain = `min(max(natural, fillSurface), cutSurface)`. Cross-section: flat crown (paved half width) -> shoulder 1.5 m (falls 0.1 m) -> embankment 1:2 (1:3 once 3 m below the crown) / cutting 1:1.5. Overlap: lowest class applied first, so the higher class wins at its own crown. Water never touched; effect fades where river coverage is 0.3..0.7.
+Known limits: road ribbon / bridges still the old automatic ones (RD-3); city roads follow the DSM (building heights in DEM = a little noise); steep Bandarban hills still have a few cuttings deeper than 8 m (~0.1 % of points); tiles are never unloaded (RD-6); city discs approximate; browser test NOT done by the AI.
+
 Ei file = logic. **RD-1 (section 1-2, road profile) code kora ache**: `tools/preprocess/make_road_profiles.py`, table `game/public/data/road_design.json` (ekhane songkha bodlao, script abar chalao). Baki step (RD-2..6) ekhono logic. Shob songkha **ANUMAN**, `Config.roadDesign.*` / `Config.riverDesign.*` e thakbe (code e hard-code na). Shimabari er SH-0 rule (`SHIMABARI_REF_BN.md` 2a..2e) ei logic er ek ta special case.
 
 ## 0. Ager obostha (ki ache, ki nai)

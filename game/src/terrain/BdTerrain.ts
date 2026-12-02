@@ -33,7 +33,7 @@ export class BdTerrain implements ElevationSource {
   readonly map: BdMap | null;
   /** Flat roads (Step 2). */
   readonly roads = new RoadNetwork(Config.roads.testRoads ? Config.roads.list : []);
-  /** Road embankment of the Shimabari union (Step SH-3b); null = none (headless tests, package off). Set by the WorldManager. */
+  /** Road embankment + cutting of every real road (Step RD-2); null = none (headless tests, switched off). Set by the WorldManager. */
   private bed: RoadBed | null = null;
   private baseScratch: TerrainSample = { h: 0, water: NaN, fx: 0, fz: 0 };
 
@@ -93,25 +93,25 @@ export class BdTerrain implements ElevationSource {
       + m.river(x + d, z + d) + m.river(x - d, z + d) + m.river(x + d, z - d) + m.river(x - d, z - d)) * 0.125;
   }
 
-  /** Switches the road embankment on (SH-3b). The bed gets the natural ground (no bed, NaN under water) to find the crown height. */
+  /** Switches the road bed on (RD-2). The bed gets the natural ground (no bed, NaN under water) to find how far its slopes reach. */
   attachBed(bed: RoadBed | null): void {
     this.bed = bed;
     if (bed) bed.ground = (x, z) => { const s = this.baseScratch; this.sampleBase(x, z, s); return Number.isNaN(s.water) ? s.h : NaN; };
   }
 
-  /** Terrain height + water at (x, z), with the road embankment of the union (SH-3b) on dry land. */
+  /** Terrain height + water at (x, z), with the road embankment / cutting of the real roads (RD-2) on dry land. */
   sample(x: number, z: number, out: TerrainSample): void {
     this.sampleBase(x, z, out);
     const bed = this.bed;
     if (!bed || !Number.isNaN(out.water)) return;
-    const raised = bed.raise(x, z, out.h);
-    if (raised <= out.h) return;
-    const rc = this.map ? this.map.river(x, z) : 0;
-    const k = rc <= 0.02 ? 1 : 1 - sm(0.02, Config.shimabari.bed.riverFade, rc); // river banks stay natural
-    out.h += (raised - out.h) * k;
+    const nat = out.h, to = bed.apply(x, z, nat);
+    if (to === nat) return;
+    const B = bed.opt, rc = this.map ? this.map.river(x, z) : 0;
+    const k = rc <= B.riverFadeFrom ? 1 : 1 - sm(B.riverFadeFrom, B.riverFadeTo, rc); // river banks fade back to the natural ground
+    out.h = nat + (to - nat) * k;
   }
 
-  /** The natural terrain (everything except the Shimabari road embankment). */
+  /** The natural terrain (everything except the road bed). */
   private sampleBase(x: number, z: number, out: TerrainSample): void {
     const T = Config.terrain, m = this.map;
     out.fx = 0; out.fz = 0;

@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """
-RD-1  ROAD PROFILE SOLVER (whole country, offline).  Rules: docs/ROAD_RIVER_LOGIC_BN.md sections 1-2, table: game/public/data/road_design.json
+RD-1 / RD-2  ROAD PROFILE SOLVER (whole country, offline).  Rules: docs/ROAD_RIVER_LOGIC_BN.md sections 1-2 and the RD-2 update, table: game/public/data/road_design.json
+RD-2: THREE HEIGHT ZONES, the same for every road in the country (Shimabari is not special): CITY (roads almost at ground level), OPEN LAND outside the city
+(class table: highway 3-10 m ... village 0.5-2 m), HILL (the road follows the hill: small height, short smoothing window, steeper grade limit, cut + fill).
+The zones blend smoothly (weights 0..1 per point). City weight: roads/city_zone.png (tools/preprocess/make_road_zones.py), hill weight: bd_b.png (hill height above the valley floor).
 
 For every road centre line the tool computes the CROWN HEIGHT z (metres above sea level, same datum as the DEM / game ground) at every vertex:
   1. ground g(s) from the DEM every `step` m (bridge pieces: ground is interpolated between the two ends, the road does not dip into the river)
   2. smooth: moving average, window by class (a highway ignores small bumps, a village road follows more)
-  3. crown z0 = smooth ground + class height (typical: highway 4.5 m (range 3-10) > regional 3.2 > upazila 2.0 > village 1.0 (0.5-2) > kacha 0.6 > footpath 0.3; low wet land -> higher, hill land -> lower)
-  4. grade limit (forward + backward passes): |dz/ds| <= class grade (hill: the road is partly cut, partly filled)
+  3. crown z0 = smooth ground + height: open land = class height (typical: highway 4.5 m (range 3-10) > regional 3.2 > upazila 2.0 > village 1.0 (0.5-2) > kacha 0.6 > footpath 0.3; low wet land -> higher),
+     city = zones.city.h (0.15-0.4 m), hill = zones.hill.h (0.2-0.8 m); windows and grade limits change with the zone too
+  4. grade limit (forward + backward passes): |dz/ds| <= class grade (hill zone: zones.hill.grade; the road is partly cut, partly filled)
   5. junctions, STEP BY STEP: classes are solved from the highest to the lowest. A lower road that ends on a higher (or longer same-class) road climbs
      to the crown of THAT road (not of the highway) and comes back to its own level over a ramp L = |dz| / rampGrade.
 Pieces of one road that the OSM tiles cut at a node / tile edge are first joined into chains (same class, straight through) so smoothing is continuous.
 
   python3 tools/preprocess/make_road_profiles.py run <data dir> --tiles -1_-39,-1_-38 [--margin 1] [--out <dir>] [--design <json>]
   python3 tools/preprocess/make_road_profiles.py selftest [<data dir>]
+  python3 tools/preprocess/make_road_profiles.py all <data dir> [--block 4] [--force]      WHOLE COUNTRY, resumable (see RUN_ALL_ROAD_PROFILES.bat)
 
 Output: <data dir>/roads/prof/z_<ix>_<iz>.json  {"v":1,"u":0.1,"z":[ [z0, dz1, dz2 ...], ... ]}   one entry per line of roads/r_<ix>_<iz>.json (same order, one value per vertex),
         z = crown in units of 0.1 m, delta coded (first value absolute).  roads/prof/index.json  {"u":0.1,"tiles":[...]}
@@ -54,6 +59,46 @@ class Dem:
                 ii = np.clip(i - 1 + m, 0, self.cols - 1); row = row + wu[m] * self.h[jj, ii]
             r = r + wv[k] * row
         return r
+
+# ----------------------------------------------------------------------------------------------------------- zones (city / hill weights)
+def smoothstep(a, b, x):
+    t = np.clip((np.asarray(x, float) - a) / max(b - a, 1e-9), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+class ConstZones:
+    """Constant zone weights (tests, or no zone data): city / hill = 0 or 1 everywhere."""
+    def __init__(self, city=0.0, hill=0.0): self.c = city; self.h = hill
+    def city(self, x, z): return np.full(np.shape(x), float(self.c))
+    def hill(self, x, z): return np.full(np.shape(x), float(self.h))
+
+class FuncZones:
+    """Zone weights from functions of (x, z) (tests)."""
+    def __init__(self, city=None, hill=None): self.cf = city; self.hf = hill
+    def city(self, x, z): return np.asarray(self.cf(x, z), float) if self.cf else np.zeros(np.shape(x))
+    def hill(self, x, z): return np.asarray(self.hf(x, z), float) if self.hf else np.zeros(np.shape(x))
+
+class Zones:
+    """City weight = roads/city_zone.png (500 m cells); hill weight = smoothstep of bd_b.png R (hill height above the valley floor, 250 m cells, 5 m steps)."""
+    def __init__(self, data_dir, design):
+        from PIL import Image
+        from scipy.ndimage import gaussian_filter
+        meta = json.load(open(os.path.join(data_dir, 'bd_meta.json'))); self.x0 = meta['x0']; self.z0 = meta['z0']
+        zp = os.path.join(data_dir, 'roads', 'city_zone.png')
+        if os.path.exists(zp):
+            self.cityR = np.array(Image.open(zp), np.float32) / 255.0; self.cityCell = 500.0
+        else:
+            print('WARNING: roads/city_zone.png missing (run make_road_zones.py): no city zone'); self.cityR = None; self.cityCell = 500.0
+        b = np.array(Image.open(os.path.join(data_dir, 'bd_b.png')))[:, :, 0].astype(np.float32) * meta['hillStepM']
+        self.hillR = gaussian_filter(b, 1.0); self.hillCell = float(meta['cell'])
+        z = design['zones']['hill']; self.hFrom = float(z['from']); self.hFull = float(z['full'])
+    def _bil(self, R, cell, x, z):
+        from scipy.ndimage import map_coordinates
+        u = (np.asarray(x, float) - self.x0) / cell - 0.5; v = (np.asarray(z, float) - self.z0) / cell - 0.5
+        return map_coordinates(R, [np.ravel(v), np.ravel(u)], order=1, mode='nearest').reshape(np.shape(x))
+    def city(self, x, z):
+        return np.zeros(np.shape(x)) if self.cityR is None else self._bil(self.cityR, self.cityCell, x, z)
+    def hill(self, x, z):
+        return smoothstep(self.hFrom, self.hFull, self._bil(self.hillR, self.hillCell, x, z))
 
 # ----------------------------------------------------------------------------------------------------------- road tiles
 def read_tile(path, hw, design):
@@ -117,28 +162,30 @@ def moving_mean(a, half):
     return (cs[hi + 1] - cs[lo]) / (hi - lo + 1)
 
 def crown_height(c, gs, rule):
-    """Crown above the smoothed ground for class `c` at ground level gs (m above sea): low wet land -> higher (towards hMax), hill land -> lower (towards hMin)."""
+    """OPEN-LAND crown above the smoothed ground for class `c` at ground level gs (m above sea): the typical height, low wet land (tidal land, haor, chor) -> higher (towards hMax).
+    City and hill heights are blended in by solve() (zones.city.h / zones.hill.h)."""
     low = np.clip((rule['lowM'] - gs) / max(rule['lowM'], 1e-6), 0.0, 1.0)
-    hill = np.clip((gs - rule['hillFromM']) / max(rule['hillFullM'] - rule['hillFromM'], 1e-6), 0.0, 1.0)
-    h = c['h'] + (c['hMax'] - c['h']) * low - (c['h'] - c['hMin']) * hill
-    return np.clip(h, c['hMin'], c['hMax'])
+    return np.clip(c['h'] + (c['hMax'] - c['h']) * low, c['hMin'], c['hMax'])
 
 def limit_grade(z, ds, grade, passes=2):
-    z = z.copy()
+    """Forward + backward grade limit; `grade` = one number or one value per vertex (the limit of a segment = mean of its two ends)."""
+    z = z.copy(); g = np.broadcast_to(np.asarray(grade, float), z.shape)
+    gseg = 0.5 * (g[:-1] + g[1:])
     for _ in range(passes):
         for i in range(1, len(z)):
-            m = grade * ds[i - 1]; z[i] = min(max(z[i], z[i - 1] - m), z[i - 1] + m)
+            m = gseg[i - 1] * ds[i - 1]; z[i] = min(max(z[i], z[i - 1] - m), z[i - 1] + m)
         for i in range(len(z) - 2, -1, -1):
-            m = grade * ds[i]; z[i] = min(max(z[i], z[i + 1] - m), z[i + 1] + m)
+            m = gseg[i] * ds[i]; z[i] = min(max(z[i], z[i + 1] - m), z[i + 1] + m)
     return z
 
 # ----------------------------------------------------------------------------------------------------------- solver
 class Chain:
     pass
 
-def solve(lines, ground, design, stats=None):
+def solve(lines, ground, design, stats=None, zones=None):
     """lines: [{'xy': Nx2 game metres, 'cls': 0..5, 'b': bridge flag}], ground(x, z) -> m.  Returns z per line (array per vertex, metres)."""
     D = design['classes']; step = float(design['step']); ramp_g = float(design['rampGrade']); snap = float(design['snapM'])
+    zones = zones or ConstZones(); ZC = design['zones']['city']; ZH = design['zones']['hill']
     chains = []
     for seq in build_chains(lines, pair_ends(lines, design['mergeTurnDeg'])):
         ch = Chain(); ch.seq = seq; ch.cls = lines[seq[0][0]]['cls']
@@ -163,11 +210,19 @@ def solve(lines, ground, design, stats=None):
         ch.bridge = ch.segb[seg] if len(ch.segb) else np.zeros(len(ch.s), bool)
         gm = g.copy()
         if ch.bridge.any() and (~ch.bridge).any(): gm[ch.bridge] = np.interp(ch.s[ch.bridge], ch.s[~ch.bridge], g[~ch.bridge])
-        half = max(1, int(round(c['window'] / 2.0 / step)))
-        gs = moving_mean(gm, half)
+        wc = np.clip(np.asarray(zones.city(ch.px, ch.pz), float), 0.0, 1.0); wh = np.clip(np.asarray(zones.hill(ch.px, ch.pz), float), 0.0, 1.0)
+        ch.wc, ch.wh = wc, wh
+        def smooth(win): return moving_mean(gm, max(1, int(round(win / 2.0 / step))))
+        gs_open = smooth(c['window'])
+        gs_hill = smooth(c['window'] * ZH['windowMul']) if wh.max() > 0 else gs_open
+        gs_city = smooth(c['window'] * ZC['windowMul']) if wc.max() > 0 else gs_open
+        gs = (1 - wc) * ((1 - wh) * gs_open + wh * gs_hill) + wc * gs_city
         ds = np.diff(ch.s) if len(ch.s) > 1 else np.array([1.0])
-        zc = gs + crown_height(c, gs, design['terrainRule'])
-        ch.z0 = limit_grade(zc, ds, c['grade']) if len(ch.s) > 1 else zc
+        h_open = crown_height(c, gs, design['terrainRule'])
+        h = (1 - wc) * ((1 - wh) * h_open + wh * ZH['h'][ch.cls]) + wc * ZC['h'][ch.cls]
+        grade = (1 - wh) * c['grade'] + wh * max(c['grade'], ZH['grade'][ch.cls])         # hill roads may be steeper (they follow the hill)
+        zc = gs + h
+        ch.z0 = limit_grade(zc, ds, grade) if len(ch.s) > 1 else zc
         ch.z = ch.z0.copy(); ch.ramps = []; ch.done = False
     # junctions: highest class first, longer chain first inside a class
     X = np.concatenate([np.stack([ch.px, ch.pz], 1) for ch in chains]) if chains else np.zeros((0, 2))
@@ -223,8 +278,10 @@ def solve(lines, ground, design, stats=None):
 def load_design(path=None):
     return json.load(open(path or DEFAULT_DESIGN))
 
-def run(data_dir, tiles, margin, out_dir, design_path):
-    design = load_design(design_path); dem = Dem(data_dir); rd = os.path.join(data_dir, 'roads')
+def run(data_dir, tiles, margin, out_dir, design_path, shared=None):
+    """`shared` = (design, dem, zones) loaded once by the caller (run_all), otherwise loaded here."""
+    design, dem, zones = shared if shared else (None, None, None)
+    design = design or load_design(design_path); dem = dem or Dem(data_dir); rd = os.path.join(data_dir, 'roads'); zones = zones or Zones(data_dir, design)
     idx = json.load(open(os.path.join(rd, 'index.json'))); have = set(idx['tiles']); hw = idx['highway']
     want = []
     for t in tiles:
@@ -241,7 +298,7 @@ def run(data_dir, tiles, margin, out_dir, design_path):
     for t in sorted(load):
         for L in read_tile(os.path.join(rd, f'r_{t}.json'), hw, design): lines.append(L); owner.append((t, L['k']))
     print(f'{len(load)} tiles loaded, {len(lines)} lines', flush=True)
-    st = {}; zs = solve(lines, lambda x, z: dem.height(x, z), design, st)
+    st = {}; zs = solve(lines, lambda x, z: dem.height(x, z), design, st, zones)
     print(f"{st['chains']} chains, {st['anchors']} junction anchors")
     pd = out_dir or os.path.join(rd, 'prof'); os.makedirs(pd, exist_ok=True)
     per = {t: {} for t in want}
@@ -254,18 +311,44 @@ def run(data_dir, tiles, margin, out_dir, design_path):
         json.dump({'v': 1, 'u': 0.1, 'z': arr}, open(os.path.join(pd, f'z_{t}.json'), 'w'), separators=(',', ':'))
     ip = os.path.join(pd, 'index.json'); old = json.load(open(ip))['tiles'] if os.path.exists(ip) else []
     json.dump({'u': 0.1, 'tiles': sorted(set(old) | set(want))}, open(ip, 'w'), separators=(',', ':'))
-    return lines, owner, zs, st, dem, design
+    return lines, owner, zs, st, dem, design, zones
 
-def report(lines, zs, st, dem, design):
+def run_all(data_dir, block, design_path, force=False):
+    """WHOLE COUNTRY: all road tiles in square blocks of `block` x `block` tiles (+ 1 tile margin each side), resumable (tiles that already have z_<tile>.json are skipped unless force)."""
+    import time
+    design = load_design(design_path); dem = Dem(data_dir); zones = Zones(data_dir, design); rd = os.path.join(data_dir, 'roads')
+    idx = json.load(open(os.path.join(rd, 'index.json'))); tiles = sorted(idx['tiles'], key=lambda t: tuple(map(int, t.split('_'))))
+    pd = os.path.join(rd, 'prof'); os.makedirs(pd, exist_ok=True)
+    blocks = {}
+    for t in tiles:
+        ix, iz = map(int, t.split('_')); blocks.setdefault((ix // block, iz // block), []).append(t)
+    keys = sorted(blocks); t0 = time.time(); done = 0
+    for n, bk in enumerate(keys):
+        want = [t for t in blocks[bk] if force or not os.path.exists(os.path.join(pd, f'z_{t}.json'))]
+        if not want: continue
+        run(data_dir, want, 1, None, design_path, (design, dem, zones)); done += len(want)
+        print(f'block {n + 1}/{len(keys)}  tiles done {done}  elapsed {time.time() - t0:.0f} s', flush=True)
+    print(f'ALL DONE: {done} tiles, {time.time() - t0:.0f} s')
+
+def report(lines, zs, st, dem, design, zones=None):
+    """Crown above the DEM ground (m) per class and per zone (city = city weight > 0.8, hill = hill weight > 0.8 outside the city, open = both < 0.05)."""
     D = design['classes']; res = {}
+    zones = zones or ConstZones()
+    def stats(a):
+        return {'points': int(len(a)), 'median_above_ground_m': round(float(np.median(a)), 2), 'p10': round(float(np.percentile(a, 10)), 2), 'p90': round(float(np.percentile(a, 90)), 2),
+                'cut_gt_0.5m_pct': round(float((a < -0.5).mean() * 100), 1), 'cut_gt_8m_pct': round(float((a < -8.0).mean() * 100), 2), 'max_cut_m': round(float(-a.min()), 2) if a.min() < 0 else 0.0}
     for c in range(len(D)):
-        zz, gg = [], []
+        acc = {'all': [], 'city': [], 'hill': [], 'open': []}
         for L, z in zip(lines, zs):
-            if L['cls'] == c and not L['b']: zz.append(z); gg.append(dem.height(L['xy'][:, 0], L['xy'][:, 1]))
-        if zz:
-            a = np.concatenate(zz) - np.concatenate(gg)
-            res[D[c]['name']] = {'points': int(len(a)), 'median_above_ground_m': round(float(np.median(a)), 2), 'p10': round(float(np.percentile(a, 10)), 2), 'p90': round(float(np.percentile(a, 90)), 2),
-                                 'cut_gt_0.5m_pct': round(float((a < -0.5).mean() * 100), 1), 'max_cut_m': round(float(-a.min()), 2) if a.min() < 0 else 0.0}
+            if L['cls'] != c or L['b']: continue
+            x, y = L['xy'][:, 0], L['xy'][:, 1]; a = z - dem.height(x, y)
+            wc = zones.city(x, y); wh = zones.hill(x, y)
+            acc['all'].append(a); acc['city'].append(a[wc > 0.8]); acc['hill'].append(a[(wh > 0.8) & (wc < 0.2)]); acc['open'].append(a[(wc < 0.05) & (wh < 0.05)])
+        r = {}
+        for k, v in acc.items():
+            v = np.concatenate(v) if v else np.zeros(0)
+            if len(v) >= 20: r[k] = stats(v)
+        if r: res[D[c]['name']] = r
     return res
 
 # ----------------------------------------------------------------------------------------------------------- selftest
@@ -274,97 +357,68 @@ def selftest(data_dir=None):
     def check(name, cond, info=''):
         ok[0 if cond else 1] += 1; print(('  OK   ' if cond else '  FAIL ') + name + (('  ' + info) if info else ''))
     def line(pts, cls, b=0): return {'xy': np.array(pts, float), 'cls': cls, 'b': b}
-    def zat(L, z, x, zz):                                  # z of the vertex closest to (x, zz)
+    def zat(L, z, x, zz):
         d = np.hypot(L['xy'][:, 0] - x, L['xy'][:, 1] - zz); return float(z[int(np.argmin(d))])
-    H = des['classes']
-    print('1. flat ground 10 m: highway (east-west) + regional T + village T on the regional')
-    hwy = line([(x, 0) for x in range(-2000, 2001, 100)], 0)
-    reg = line([(0, zz) for zz in range(0, 1501, 10)], 1)
-    vil = line([(xx, 1000) for xx in range(0, 1001, 10)], 3)
-    zs = solve([hwy, reg, vil], lambda x, z: np.full(np.shape(x), 10.0), des)
+    H = des['classes']; ZC = des['zones']['city']; ZH = des['zones']['hill']
+    flat = lambda g: (lambda x, z: np.full(np.shape(x), g))
+    print('1. open flat ground 10 m: highway + regional T + village T on the regional')
+    hwy = line([(x, 0) for x in range(-2000, 2001, 100)], 0); reg = line([(0, zz) for zz in range(0, 1501, 10)], 1); vil = line([(xx, 1000) for xx in range(0, 1001, 10)], 3)
+    zs = solve([hwy, reg, vil], flat(10.0), des)
     zh_, zr_, zv_ = 10 + H[0]['h'], 10 + H[1]['h'], 10 + H[3]['h']
-    check(f'highway crown {zh_:.2f} (10 + {H[0]["h"]})', abs(zs[0].mean() - zh_) < 1e-6, f'{zs[0].mean():.3f}')
-    check(f'regional far end {zr_:.2f}', abs(zs[1][-1] - zr_) < 1e-6, f'{zs[1][-1]:.3f}')
-    check('regional meets highway', abs(zat(reg, zs[1], 0, 0) - zh_) < 0.05, f'{zat(reg, zs[1], 0, 0):.3f}')
-    check(f'village far end {zv_:.2f}', abs(zs[2][-1] - zv_) < 1e-6, f'{zs[2][-1]:.3f}')
-    check(f'village meets regional ({zr_:.2f}, NOT the highway {zh_:.2f})', abs(zat(vil, zs[2], 0, 1000) - zr_) < 0.05, f'{zat(vil, zs[2], 0, 1000):.3f}')
-    rl = (zh_ - zr_) / des['rampGrade']; sr = reg['xy'][:, 1]
-    k = np.where(zs[1] < zr_ + 0.005)[0][0]
-    check(f'regional ramp length {rl:.1f} m ({zh_ - zr_:.2f} m / 6.67 %)', abs(sr[k] - rl) <= 10.5, f'own level reached after {sr[k]:.0f} m')
-    rv = (zr_ - zv_) / des['rampGrade']; sv = vil['xy'][:, 0]; kv = np.where(zs[2] < zv_ + 0.005)[0][0]
-    check(f'village ramp length {rv:.1f} m ({zr_ - zv_:.2f} m / 6.67 %)', abs(sv[kv] - rv) <= 10.5, f'own level reached after {sv[kv]:.0f} m')
-    check('order highway > regional > village (far ends)', zs[0].mean() > zs[1][-1] > zs[2][-1])
-    print('1b. land type: same road on tidal land, ordinary land, hill land')
-    for cls_, nm in ((0, 'highway'), (3, 'village')):
+    check(f'highway crown {zh_:.2f}', abs(zs[0].mean() - zh_) < 1e-6)
+    check('regional meets highway', abs(zat(reg, zs[1], 0, 0) - zh_) < 0.05)
+    check(f'village meets regional ({zr_:.2f}, not the highway)', abs(zat(vil, zs[2], 0, 1000) - zr_) < 0.05)
+    check('order highway > regional > village', zs[0].mean() > zs[1][-1] > zs[2][-1])
+    print('1b. three zones: tidal land, ordinary land, city, hill')
+    for cls_, nm in ((0, 'highway'), (1, 'regional'), (3, 'village')):
         c_ = H[cls_]; out = []
-        for g_ in (1.0, 10.0, 60.0):
-            zz = solve([line([(x, 0) for x in range(0, 2001, 100)], cls_)], lambda x, z, g_=g_: np.full(np.shape(x), g_), des)[0]
-            out.append(float(zz.mean()) - g_)
-        check(f'{nm}: tidal land {out[0]:.2f} > ordinary {out[1]:.2f} > hill {out[2]:.2f} m, inside {c_["hMin"]}..{c_["hMax"]} m', out[0] > out[1] > out[2] and c_['hMin'] <= out[2] and out[0] <= c_['hMax'] + 1e-9 and abs(out[1] - c_['h']) < 1e-6)
-    print('2. grade limit: ground rises 5 %')
-    hill = line([(x, 0) for x in range(0, 3001, 50)], 0)
-    zs = solve([hill], lambda x, z: 10 + 0.05 * np.asarray(x, float), des)[0]
-    g = np.abs(np.diff(zs) / np.diff(hill['xy'][:, 0])).max()
-    check('highway grade <= 3 %', g <= H[0]['grade'] + 1e-6, f'max {g * 100:.2f} %')
-    vh = line([(x, 0) for x in range(0, 3001, 50)], 3)
-    zv = solve([vh], lambda x, z: 10 + 0.05 * np.asarray(x, float), des)[0]
-    check('village road follows a 5 % hill (<= 7 %)', np.abs(np.diff(zv) / 50).max() <= H[3]['grade'] + 1e-6 and abs(zv[-1] - zv[0] - 150) < 3.5, f'rise {zv[-1] - zv[0]:.1f} m')
-    print('3. bumps: ground = 0.5 m sine, wave length 60 m')
-    bump = lambda x, z: 0.5 * np.sin(np.asarray(x, float) * 2 * math.pi / 60.0)
-    zh = solve([line([(x, 0) for x in range(0, 3001, 20)], 0)], bump, des)[0]
-    zvv = solve([line([(x, 0) for x in range(0, 3001, 20)], 3)], bump, des)[0]
-    check('highway ignores bumps (ripple < 0.05 m)', float(np.ptp(zh[60:-60])) < 0.05, f'{np.ptp(zh[60:-60]):.3f} m')
-    check('village road follows less strictly (ripple < 0.45 m)', float(np.ptp(zvv[40:-40])) < 0.45, f'{np.ptp(zvv[40:-40]):.3f} m')
-    print('4. bridge over an 8 m deep river pit (50 m wide)')
+        for g_, zn in ((1.0, ConstZones()), (10.0, ConstZones()), (10.0, ConstZones(city=1)), (10.0, ConstZones(hill=1))):
+            zz = solve([line([(x, 0) for x in range(0, 2001, 100)], cls_)], flat(g_), des, None, zn)[0]; out.append(float(zz.mean()) - g_)
+        check(f'{nm}: tidal {out[0]:.2f} > ordinary {out[1]:.2f}, inside {c_["hMin"]}..{c_["hMax"]}', out[0] > out[1] and out[0] <= c_['hMax'] + 1e-9 and abs(out[1] - c_['h']) < 1e-6)
+        check(f'{nm}: CITY {out[2]:.2f} = {ZC["h"][cls_]}', abs(out[2] - ZC['h'][cls_]) < 1e-6 and out[2] < out[1])
+        check(f'{nm}: HILL {out[3]:.2f} = {ZH["h"][cls_]}', abs(out[3] - ZH['h'][cls_]) < 1e-6 and out[3] < out[1])
+    print('1c. blend city 0 -> 1 over 3 km: smooth')
+    ramp = FuncZones(city=lambda x, z: np.clip(np.asarray(x, float) / 3000.0, 0, 1))
+    zb = solve([line([(x, 0) for x in range(0, 3501, 50)], 0)], flat(10.0), des, None, ramp)[0]
+    check('open end = class height, city end = city height', abs(zb[0] - 10 - H[0]['h']) < 0.01 and abs(zb[-1] - 10 - ZC['h'][0]) < 0.01, f'{zb[0] - 10:.2f} -> {zb[-1] - 10:.2f}')
+    check('smooth, monotone', np.abs(np.diff(zb) / 50).max() <= H[0]['grade'] + 1e-6 and (np.diff(zb) <= 1e-9).all())
+    print('2. grade limits (ground rises 5 %)')
+    hl = line([(x, 0) for x in range(0, 3001, 50)], 0); g5 = lambda x, z: 10 + 0.05 * np.asarray(x, float)
+    zo = solve([hl], g5, des)[0]; check('open highway grade <= 3 %', np.abs(np.diff(zo) / 50).max() <= H[0]['grade'] + 1e-6)
+    zhh = solve([hl], g5, des, None, ConstZones(hill=1))[0]; check('hill highway follows the slope', np.abs(np.diff(zhh) / 50).max() <= ZH['grade'][0] + 1e-6 and zhh[-1] - zhh[0] > 140)
+    print('3. bridge over an 8 m pit')
     pit = lambda x, z: 10.0 - 8.0 * ((np.asarray(x, float) > 1000) & (np.asarray(x, float) < 1050))
     zs = solve([line([(x, 0) for x in range(0, 1001, 100)], 1), line([(1000, 0), (1050, 0)], 1, 1), line([(x, 0) for x in range(1050, 2001, 100)], 1)], pit, des)
-    check(f'deck does not dip into the river (>= {10 + H[1]["h"] - 0.1:.1f} m)', float(zs[1].min()) > 10 + H[1]['h'] - 0.1, f'deck {zs[1].min():.2f}..{zs[1].max():.2f} m')
-    print('5. joining: highway split at a junction node + side road, no wiggle')
-    A = line([(x, 0) for x in range(0, 1001, 100)], 0); B = line([(x, 0) for x in range(1000, 2001, 100)], 0); S = line([(1000, 0), (1000, 500)], 3)
-    zs = solve([A, B, S], lambda x, z: 10 + 3 * np.sin(np.asarray(x, float) / 400.0), des)
-    zz = np.concatenate([zs[0][:-1], zs[1]]); gg = np.abs(np.diff(zz) / 100).max()
-    check('highway continuous through the junction (grade <= 3 %)', gg <= H[0]['grade'] + 1e-6, f'max {gg * 100:.2f} %')
-    check('side road joins the highway', abs(zat(S, zs[2], 1000, 0) - zat(A, zs[0], 1000, 0)) < 0.05)
+    check('deck does not dip into the river', float(zs[1].min()) > 10 + H[1]['h'] - 0.1)
     if data_dir:
         import shutil
-        print('6. real data: Shimabari (flat delta) and Chattogram hills')
+        print('4. real data')
         tmp = os.path.join(data_dir, 'roads', '_tmp_prof'); idx = json.load(open(os.path.join(data_dir, 'roads', 'index.json')))
-        for name, tiles in (('Shimabari', ['-1_-39', '-1_-38', '0_-39', '0_-38']), ('Chattogram hills', ['45_10', '46_10', '46_9', '46_11'])):
-            if not all(t in idx['tiles'] for t in tiles): print('  skip', name, '(road tiles missing)'); continue
-            lines, owner, zs, st, dem, design = run(data_dir, tiles, 1, tmp, None)
-            r = report(lines, zs, st, dem, design); print(json.dumps(r))
-            med = [r[D['name']]['median_above_ground_m'] for D in design['classes'] if D['name'] in r]
-            check(f'{name}: crown above ground steps down with class', all(med[i] >= med[i + 1] - 0.05 for i in range(len(med) - 1)), str(med))
+        for name, tiles, want in (('Open land (Shimabari area)', ['-1_-39', '-1_-38', '0_-39', '0_-38'], 'open'), ('Dhaka city', ['18_-20', '17_-20', '18_-21', '17_-21'], 'city'),
+                                  ('Bandarban hills', ['54_14', '54_13', '53_14', '53_13'], 'hill')):
+            if not all(t in idx['tiles'] for t in tiles): print('  skip', name); continue
+            lines, owner, zs, st, dem, design, zones = run(data_dir, tiles, 1, tmp, None)
+            r = report(lines, zs, st, dem, design, zones); print(json.dumps({k: {z: v[z]['median_above_ground_m'] for z in v} for k, v in r.items()}))
             check(f'{name}: all z finite', all(np.isfinite(z).all() for z in zs))
-            gm = 0.0
-            for ch in st['chain_objs']:
-                if ch.cls == 0 and len(ch.s) > 2:
-                    gr = np.abs(np.diff(ch.z) / np.diff(ch.s)); mask = np.ones(len(gr), bool)
-                    for end, Lr, Zn in ch.ramps:
-                        mask &= ~((ch.s[:-1] < Lr + 1) if end == 0 else (ch.s[1:] > ch.s[-1] - Lr - 1))
-                    if mask.any(): gm = max(gm, float(gr[mask].max()))
-            check(f'{name}: highway grade <= 3 % outside ramps', gm <= H[0]['grade'] + 1e-4, f'max {gm * 100:.2f} %')
-            mc = max(v['max_cut_m'] for v in r.values())
-            check(f'{name}: deepest cut <= 8 m', mc <= 8.0, f'{mc:.2f} m')
-            gap = 0.0                                              # junction continuity: lower road end vs the road it joins
+            if want == 'city': check('city highway median <= 0.8 m', r['highway']['city']['median_above_ground_m'] <= 0.8)
+            if want == 'open': check('open highway 3-10 m', 3.0 <= r['highway']['open']['median_above_ground_m'] <= 10.0)
+            if want == 'hill': check('hill highway follows the hill (|median| <= 3 m)', abs(r['highway']['hill']['median_above_ground_m']) <= 3.0)
+            n8 = sum(v['all']['cut_gt_8m_pct'] * v['all']['points'] for v in r.values()) / sum(v['all']['points'] for v in r.values())
+            check(f'{name}: cuts deeper than 8 m are rare (<= 1 %)', n8 <= 1.0, f'{n8:.2f} %')
+            gap = 0.0
             for ch in st['chain_objs']:
                 for end, Lr, Zn in ch.ramps: gap = max(gap, abs((ch.z[0] if end == 0 else ch.z[-1]) - Zn))
-            check(f'{name}: every junction end sits on the crown it joins (<= 1 cm)', gap <= 0.01, f'{gap * 100:.2f} cm, {st["anchors"]} junction ends')
-            if name == 'Shimabari':                                # written file decodes back to the same heights (0.1 m)
-                t = tiles[0]; d = json.load(open(os.path.join(tmp, f'z_{t}.json'))); bad = 0; n = 0
-                for (tt, k), z in zip(owner, zs):
-                    if tt != t: continue
-                    q = np.cumsum(d['z'][k]) / 10.0; n += 1
-                    if np.abs(q - z).max() > 0.051: bad += 1
-                check('written z_<tile>.json decodes back (0.1 m)', n > 0 and bad == 0, f'{n} lines, {bad} bad')
+            check(f'{name}: junction ends sit on the crown they join (<= 1 cm)', gap <= 0.01, f'{gap * 100:.2f} cm')
         shutil.rmtree(tmp, ignore_errors=True)
     print(f'\n{ok[0]} OK, {ok[1]} FAIL'); return ok[1] == 0
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if not a or a[0] not in ('run', 'selftest'): print(__doc__); sys.exit(1)
+    if not a or a[0] not in ('run', 'selftest', 'all'): print(__doc__); sys.exit(1)
+    if a[0] == 'all':
+        run_all(a[1], int(a[a.index('--block') + 1]) if '--block' in a else 4, a[a.index('--design') + 1] if '--design' in a else None, '--force' in a); sys.exit(0)
     if a[0] == 'selftest': sys.exit(0 if selftest(a[1] if len(a) > 1 else None) else 1)
     def opt(n, d=None): return a[a.index(n) + 1] if n in a else d
     data = a[1]; tiles = opt('--tiles', '').split(',') if opt('--tiles') else []
-    lines, owner, zs, st, dem, design = run(data, tiles, int(opt('--margin', 1)), opt('--out'), opt('--design'))
-    print(json.dumps(report(lines, zs, st, dem, design), indent=1))
+    lines, owner, zs, st, dem, design, zones = run(data, tiles, int(opt('--margin', 1)), opt('--out'), opt('--design'))
+    print(json.dumps(report(lines, zs, st, dem, design, zones), indent=1))

@@ -4,7 +4,7 @@ import { Config } from '../core/Config';
 import type { RailFile } from '../rail/RailLines';
 import type { BusStopFile } from '../roads/BusStops';
 import { BdRegions, type RegionFile } from './BdRegions';
-import type { RoadLineFile, RoadTileIndex, RoadTileSource } from '../roads/RoadLines';
+import type { ProfFile, RoadLineFile, RoadProfileSource, RoadTileIndex, RoadTileSource } from '../roads/RoadLines';
 import { BdPlaces, type PlaceFile } from './BdPlaces';
 import type { BorderFile } from '../world/BorderWall';
 
@@ -84,8 +84,22 @@ export async function loadBdRoadTiles(): Promise<RoadTileSource | null> {
     if (!r.ok) return null;
     const index = (await r.json()) as RoadTileIndex;
     if (!index || !Array.isArray(index.tiles)) return null;
+    let profile: RoadProfileSource | undefined; // road height profiles (RD-2): without them the roads stay flat on the ground
+    try {
+      const pr = await fetch(`${base}data/roads/prof/index.json`);
+      if (pr.ok) {
+        const pi = (await pr.json()) as { tiles?: string[] };
+        if (pi && Array.isArray(pi.tiles) && pi.tiles.length) {
+          profile = {
+            tiles: new Set(pi.tiles),
+            load: async (key: string) => { const t = await fetch(`${base}data/roads/prof/z_${key}.json`); return t.ok ? ((await t.json()) as ProfFile) : null; },
+          };
+        }
+      }
+    } catch { /* no profiles */ }
     return {
       index,
+      profile,
       load: async (key: string) => {
         const t = await fetch(`${base}data/roads/r_${key}.json`);
         return t.ok ? ((await t.json()) as RoadLineFile) : null;

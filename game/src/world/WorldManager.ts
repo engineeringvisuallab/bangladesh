@@ -110,7 +110,7 @@ export class WorldManager {
   readonly satellite: SatelliteLayer | null = null;
   /** Shimabari union package (Step SH-2b): roads / water / houses / trees / fields per chunk; builders register here (SH-3..SH-5). */
   readonly unionPackage: UnionPackage | null = null;
-  /** Road embankment of the union (Step SH-3b): raises the terrain under the package roads; null when the package or Config.shimabari.bed.enabled is off. */
+  /** Road bed of every real road (Step RD-2): embankment + cutting to the road profile; null when Config.roadBed.enabled is off or there are no road tiles. */
   readonly roadBed: RoadBed | null = null;
   private roadLinesOn = Config.roadLines.startOn;
   private builtTotal = 0;
@@ -129,6 +129,14 @@ export class WorldManager {
       groundAt: (x, z) => this.terrain.heightAt(x, z),
       waterAt: (x, z) => { const s = this.roadSc; this.terrain.sample(x, z, s); return !Number.isNaN(s.water) && s.h < s.water ? s.water : NaN; },
     });
+
+    const rl1 = getBdRoadLines();
+    if (rl1 && Config.roadBed.enabled) { // road embankment + cutting from the road profiles (RD-2): every road line of a tile with a profile goes to the bed when the tile arrives
+      const bed = new RoadBed(Config.roadBed);
+      (this as { roadBed: RoadBed | null }).roadBed = bed;
+      this.terrain.attachBed(bed);
+      rl1.setBed(bed);
+    }
 
     getBdRailLines()?.attachTerrain((x, z) => { // railways (Step R1) ride on the ground, or on the water level over a river (bridges come later)
       const s = this.roadSc; this.terrain.sample(x, z, s);
@@ -190,11 +198,6 @@ export class WorldManager {
       const pkg = new UnionPackage();
       this.unionPackage = pkg;
       void pkg.load(base);
-      if (Config.shimabari.bed.enabled) { // the ground is raised under the package roads: chunks wait for the package files round them (see stream())
-        const bed = new RoadBed({ has: (cx, cz) => pkg.has(cx, cz), get: (cx, cz) => pkg.get(cx, cz), settled: () => pkg.ready || pkg.failed });
-        this.roadBed = bed;
-        this.terrain.attachBed(bed);
-      }
       pkg.whenReady(() => { for (const c of this.chunks.values()) this.attachPackage(c); }); // chunks built before the manifest arrived
     }
 
@@ -324,8 +327,7 @@ export class WorldManager {
       // road tiles are loaded on demand: a chunk is built only when the road tiles under it have arrived (so it never misses its roads / trees-off-road)
       const x0 = chunkOriginX(job.cx), z0 = chunkOriginZ(job.cz);
       const roadsReady = rl ? rl.ensure(x0, z0, x0 + S, z0 + S) : true;
-      const bedReady = this.roadBed ? this.roadBed.ensure(x0, z0, x0 + S, z0 + S) : true; // the package roads round the chunk (SH-3b); both ensure() calls always run so both start loading
-      if (!roadsReady || !bedReady) { waiting.push(job); continue; }
+      if (!roadsReady) { waiting.push(job); continue; } // the road bed arrives with the road tile (RD-2), so a chunk waits for its embankment too
       budget--;
       this.build(job.cx, job.cz, job.lod);
     }

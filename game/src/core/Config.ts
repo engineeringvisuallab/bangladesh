@@ -175,7 +175,7 @@ export const Config = {
     /** Labels: one every `labelSpacing` m along a line (at most `labelMax` in all), drawn within `labelDist` m, `labelLift` m above the ground. */
     labelSpacing: 1500, labelMax: 30000, labelDist: 4000, labelLift: 9,
     /**
-     * ROAD SURFACE + AUTOMATIC BRIDGES (Step 2g, prototype): a flat asphalt ribbon laid on the ground along every real road (the terrain is NOT changed).
+     * ROAD SURFACE + AUTOMATIC BRIDGES (Step 2g, prototype): an asphalt ribbon laid on the ground along every real road (since RD-2 the ground itself is raised / cut along the roads to the road profile: `roadBed` below).
      * Widths are ASSUMED (the shapefile has no width): half width (m) for Primary, Secondary, Other road, Trail (EVCity classes: R4 / R2 / collector).
      * Wherever a road crosses water a bridge is built (ramps, flat deck, railings, piers, Rapier colliders).
      */
@@ -193,6 +193,15 @@ export const Config = {
       bridge: { clearance: 5.5, maxGrade: 0.05, pad: 8, mergeGap: 40, minSpan: 12, thickness: 0.8, rail: 0.9, railW: 0.35, piece: 8, pierStep: 40, pierSize: 3, scanStep: 25 },
     },
   },
+  /**
+   * ROAD BED, WHOLE COUNTRY (Step RD-2, world/RoadBed.ts): the terrain is raised (embankment) or lowered (cutting) along every real road, to the crown height of the road profile
+   * (public/data/roads/prof, made by tools/preprocess/make_road_profiles.py with the rules of public/data/road_design.json: city = almost ground level, open land = class height
+   * highway 3-10 m ... village road 0.5-2 m, hill = follows the hill). Cross-section: flat crown (paved half width) -> `shoulder` m falling `camber` m -> side slope
+   * (embankment 1 : fillSlope, 1 : fillSlopeHigh once it is `fillHighFromM` m below the crown; cutting 1 : cutSlope). `minReach`: least reach beyond the paved edge (m).
+   * `riverFadeFrom..To`: the effect fades out where the river coverage (0..1) goes between these values (the water itself is never touched).
+   * Roads without a profile tile stay flat on the ground as before.
+   */
+  roadBed: { enabled: true, shoulder: 1.5, camber: 0.1, fillSlope: 2, fillSlopeHigh: 3, fillHighFromM: 3, cutSlope: 1.5, minReach: 4, riverFadeFrom: 0.3, riverFadeTo: 0.7 },
   /** FLAT ROADS (Step 2): the list is hand-written test data; the road surface sits `lift` m above the plain. Roads must stay out of water. */
   roads: {
     /** The 7 hand-written Khulna test roads of Step 2a / 2b. OFF since Step 2g: the real roads (roadLines.surface) replace them. */
@@ -224,14 +233,7 @@ export const Config = {
    * `brightness`: colour multiplier of the picture (1 = as in the photo, then lit by the sun like the rest of the ground).
    * `detailNear`: within this distance (m) a fine grain is mixed into the soft photo. `keepUnused`: tiles kept in memory after no chunk uses them.
    */
-  shimabari: { satellite: true, fadeM: 120, brightness: 1.0, detailNear: 60, keepUnused: 6, /** Union package (SH-2b): chunk files public/data/shimabari/pkg, streamed with the chunks. */ package: true,
-    /**
-     * ROAD EMBANKMENT (SH-3b): the ground is raised under / beside the package roads (category r). Heights come from the package (`h`, m above the surrounding ground:
-     * highway 1.8, union road 1.0, village road 0.5, footpath 0.2 - all ESTIMATES, rule SHIMABARI_REF_BN.md 2a). `hMul` scales all of them (1 = as in the file),
-     * `defaultH` is used when a piece has no `h`. Cross-section: flat crown (half the road width) -> `shoulder` m falling `camber` m -> slope 1 : `slope`.
-     * `riverFade`: no embankment on land with this much river cover (the banks of a river stay natural; bridges are made by the road lines).
-     */
-    bed: { enabled: true, hMul: 1, defaultH: 0.5, shoulder: 1.5, camber: 0.1, slope: 2, riverFade: 0.12 } },
+  shimabari: { satellite: true, fadeM: 120, brightness: 1.0, detailNear: 60, keepUnused: 6, /** Union package (SH-2b): chunk files public/data/shimabari/pkg, streamed with the chunks. */ package: true },
   lod: {
     /**
      * Distance (m, measured to the nearest edge of the chunk) up to which each LOD is used.

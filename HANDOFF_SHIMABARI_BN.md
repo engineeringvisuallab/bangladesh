@@ -1,5 +1,5 @@
 # HANDOFF - SHIMABARI UNION (Bangladesh game) - READ THIS FIRST, it is self-contained
-Version v0.34 (2026-12-02). **Notun track: RD (road + river design, puro desh) - `docs/ROAD_RIVER_LOGIC_BN.md` pore nao; RD-1 + RD-1b DONE (highway 3-10 m, village 0.5-2 m = user er songkha).** Je kono notun chat / AI ei file pore kaj chalate parbe. **Age SH-1b (mosaic fix, `Shimabari_UP.pdf` lage), tarpor SH-3b.** SH-2a / 2b / 3a kora, user er browser dekha baki. Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
+Version v0.35 (2026-12-02). **RD-2 DONE: ek road system puro desh (city / open 3-10 m / hill), Shimabari alada na, game e `roads/prof` pore `RoadBed.ts` (fill + cut). Dekho `CHANGES_RD2_BN.md`, `docs/ROAD_RIVER_LOGIC_BN.md` (RD-2 UPDATE). Shimabari road package bed (SH-3b) bad.** Age: v0.34. **Notun track: RD (road + river design, puro desh) - `docs/ROAD_RIVER_LOGIC_BN.md` pore nao; RD-1 + RD-1b DONE (highway 3-10 m, village 0.5-2 m = user er songkha).** Je kono notun chat / AI ei file pore kaj chalate parbe. **Age SH-1b (mosaic fix, `Shimabari_UP.pdf` lage), tarpor SH-3b.** SH-2a / 2b / 3a kora, user er browser dekha baki. Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
 
 ## 0. Ek line e
 User er bari **Shimabari Union** (Bogura, Rajshahi division) ke Bangladesh game e **realistic** kora. Prothome ei union, tarpor baki desh. Game = browser (Vite + three.js + Rapier), repo `bangladesh-open-world` (`game/`, `tools/`, `data/`, `docs/`). Shob ager Bangladesh kaj: `PROJECT_STEPS.md` (v0.27, section 5 status table, section 5b rules).
@@ -67,8 +67,8 @@ Satellite tile e ~8 m strip e shear / sawtooth ache (ghor, highway dhar tukro tu
 | SH-3b roads package data (237 piece, `make_shimabari_roads.py`) + embankment (`world/RoadBed.ts`, `Config.shimabari.bed`, `CHANGES_SH3B_BN.md`, `npm run test:bed`) | DONE (typecheck + build + test OK, browser e dekha hoyni, user "OK" / screenshot ashbe) |
 | SH-3c flyover N5, road width, drain | TODO (optional) |
 | RD-1 / RD-1b road profile solver, puro desh, real Bangladesh height (v0.33 / v0.34, `tools/preprocess/make_road_profiles.py`, `game/public/data/road_design.json`, `CHANGES_RD1_BN.md`, `... selftest game/public/data`) | DONE (python, 28/28 check, Shimabari + Chattogram hill; game ekhono pore na) |
-| RD-2 game e profile pora, `RoadBed.ts` puro desh e (fill + cut + overlap) | TODO <- next (RD track) |
-| RD-3 bridge / culvert / approach ramp, flyover list | TODO |
+| RD-2 game e profile pora, `RoadBed.ts` puro desh e (fill + cut + overlap), 3 zone (city / open / hill), `make_road_zones.py`, puro desh `roads/prof` | DONE (python 30/30, typecheck, bed-test; browser e dekha hoyni, user "OK" ashbe) |
+| RD-3 bridge / culvert / approach ramp, flyover list | TODO <- next (RD track, RD-2 er user OK er por) |
 | RD-4 / RD-5 nodi depth model (width, depth, pani surface, bank, confluence) | TODO (OSM waterway data lagbe) |
 | RD-6 rail + puro desh test | TODO |
 | SH-4 nodi / khal / pukur | TODO |

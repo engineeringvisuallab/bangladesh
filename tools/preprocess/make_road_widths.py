@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""W1 road width engine (highways first). Reads public/data/roads/r_*.json (OSM road tiles) + public/data/road_width.json (width database)
+"""W1 road width engine (highways first; W2: the width_hw.json also carries the `minor` per-type table for every other road, the game uses it). Reads public/data/roads/r_*.json (OSM road tiles) + public/data/road_width.json (width database)
 and writes public/data/roads/width_hw.json: one record per motorway / trunk / primary LINE (index = position in the tile file).
 
 Record: [lineIdx, lanes, carriagewayU, shoulderU, flags, gapU]   (U = 0.1 m; flags: 1 divided, 2 lanes from data, 4 clamped by the gap to the other carriageway, 8 lane tag > 4 = uncertain,
@@ -147,7 +147,7 @@ def run(data):
         lanes_km[(hw, lanes, 'osm' if flags & db['flags']['osmLanes'] else 'default')] += L
         for name, bit in db['flags'].items():
             if flags & bit: stat[name] += 1
-    out = {'v': 1, 'u': U, 'laneW': db['laneW'], 'tiles': tiles}
+    out = {'v': 2, 'u': U, 'laneW': db['laneW'], 'tiles': tiles, 'minor': db['minor'], 'maxLanesMinor': db['maxLanesMinor']}
     json.dump(out, open(os.path.join(data, 'roads', 'width_hw.json'), 'w'), separators=(',', ':'))
     print('lines', len(recs), 'tiles', len(tiles), 'file KB', os.path.getsize(os.path.join(data, 'roads', 'width_hw.json')) // 1024)
     print('flag counts (lines):', dict(stat))
@@ -188,6 +188,11 @@ def selftest():
     chk('short gap line filled', 1 in sm)
     chk('one gap along the chain', len({round(sm[i], 6) for i in (0, 1, 2)}) == 1 and sm[0] <= 14.0)
     chk('unrelated line stays single', 3 not in sm)
+    # W2 minor table sanity
+    mn = db['minor']
+    chk('minor table has the 10 OSM types of the tiles', all(t in mn for t in ['secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'road']))
+    chk('minor widths ordered secondary >= tertiary >= unclassified >= residential', all(mn[a]['lanes'] * mn[a]['laneW'] >= mn[b]['lanes'] * mn[b]['laneW'] for a, b in [('secondary', 'tertiary'), ('tertiary', 'unclassified'), ('unclassified', 'residential')]))
+    chk('minor carriageway below the 2 lane highway 7.3 m', all(max(v['lanes'] * v['laneW'], v['minCw']) < 7.3 + 1e-9 for v in mn.values()))
     print('selftest %d / %d OK' % (ok, ok + bad)); sys.exit(1 if bad else 0)
 
 if __name__ == '__main__':

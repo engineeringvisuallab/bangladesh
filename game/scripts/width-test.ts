@@ -4,7 +4,7 @@
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { RoadLines, type RoadLineFile, type RoadTileIndex, type RoadTileSource } from '../src/roads/RoadLines';
-import { decodeWidth, widthMap, describeWidth, type WidthSource } from '../src/roads/RoadWidth';
+import { decodeWidth, widthMap, describeWidth, minorWidth, type WidthSource } from '../src/roads/RoadWidth';
 import { Config } from '../src/core/Config';
 
 let fails = 0;
@@ -93,6 +93,30 @@ if (existsSync(wf)) {
   ok(n > 1000 && bad === 0, `real records (gap + side): ${n} lines, ${div} divided, all sane (${bad} bad)`);
   ok(maxHw + Config.roadLines.surface.shoulder <= Config.roadLines.surface.maxHalf + Config.roadLines.surface.shoulder, `widest real half width ${maxHw.toFixed(2)} m <= maxHalf ${Config.roadLines.surface.maxHalf}`);
 } else console.log('SKIP real records (no width_hw.json)');
+
+// ---- W2: minor roads (type table, lane tag)
+if (existsSync(new URL('../public/data/roads/width_hw.json', import.meta.url))) {
+  const W2 = JSON.parse(readFileSync(new URL('../public/data/roads/width_hw.json', import.meta.url), 'utf8')) as WidthSource;
+  const M = W2.minor, mx = W2.maxLanesMinor;
+  ok(!!M && !!M['secondary'] && !!M['residential'], 'W2: minor table in width_hw.json');
+  const sec = minorWidth(M, 'secondary', undefined, mx), tert = minorWidth(M, 'tertiary', undefined, mx), res = minorWidth(M, 'residential', undefined, mx), svc = minorWidth(M, 'service', undefined, mx);
+  ok(!!sec && !!tert && !!res && !!svc && sec.cw > tert.cw && tert.cw > res.cw && res.cw > svc.cw, `W2: widths ordered secondary ${sec?.cw.toFixed(1)} > tertiary ${tert?.cw.toFixed(1)} > residential ${res?.cw.toFixed(1)} > service ${svc?.cw.toFixed(1)} m`);
+  ok(!!sec && sec.marked && !!res && !res.marked && sec.source === 'class default' && near(sec.confidence, 0.3), 'W2: secondary marked, residential plain, source class default');
+  const s4 = minorWidth(M, 'secondary', 4, mx), r1 = minorWidth(M, 'residential', 1, mx), r9 = minorWidth(M, 'tertiary', 9, mx);
+  ok(!!s4 && near(s4.cw, 13.4) && s4.source === 'osm lanes' && !!r1 && near(r1.cw, 3.0) && !!r9 && r9.lanes === 6, 'W2: lane tag 4 = 13.4 m, residential 1 lane = minCw 3.0 m, tag 9 clamped to 6 lanes');
+  ok(minorWidth(M, 'motorway', undefined, mx) === null && minorWidth(undefined, 'secondary', 2) === null, 'W2: unknown type / no table = null (class half width)');
+  // RoadLines: a tile with a secondary, a residential and a lane-tagged tertiary, no highway records
+  const idx2: RoadTileIndex = { tile: 5000, classes: ['Primary Route', 'Secondary Route', 'Other road', 'Trail'], tiles: ['0_0'], highway: ['secondary', 'residential', 'tertiary'] };
+  const file2: RoadLineFile = { classes: idx2.classes, lines: [
+    { c: 1, m: 0, h: 0, p: [0, 0, 400, 0] }, { c: 2, m: 0, h: 1, p: [0, 500, 400, 0] }, { c: 2, m: 0, h: 2, l: 4, p: [0, 1000, 400, 0] },
+  ] };
+  const src2: RoadTileSource = { index: idx2, widths: W2, load: async () => file2 };
+  const rl2 = new RoadLines(null, Config.roadLines, src2);
+  rl2.addFile(file2);
+  const wi = (z: number) => rl2.widthInfoAt(200, z, 3);
+  ok(near(wi(0)?.cw ?? 0, 6.7) && near(wi(500)?.cw ?? 0, 4.8) && near(wi(1000)?.cw ?? 0, 12.0), `W2: RoadLines widths secondary ${wi(0)?.cw} / residential ${wi(500)?.cw} / tagged tertiary (4 x 3.0) ${wi(1000)?.cw} m`);
+  ok(near(rl2.surfaceWeight(200, 4.0), 1) && near(rl2.surfaceWeight(200, 500 + 2.5), 1) && rl2.surfaceWeight(200, 500 + 7) < rl2.surfaceWeight(200, 500 + 2.5) - 0.2, 'W2: asphalt weight follows the new half width (secondary 4.35 m, residential 2.7 m, verge outside)');
+}
 
 console.log(fails === 0 ? '\nALL OK' : `\n${fails} FAIL`);
 process.exit(fails === 0 ? 0 : 1);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { widthMap, type LineWidth, type WidthSource } from './RoadWidth';
+import { minorWidth, widthMap, type LineWidth, type WidthSource } from './RoadWidth';
 
 /**
  * REAL ROADS (Step 2d + 2g). From public/data/bd_roads.json (made by tools/preprocess/make_bd_roads.py from the BGD_roads shapefile).
@@ -160,8 +160,9 @@ export class RoadLines {
     for (let k = 0; k < f.lines.length; k++) {
       const l = f.lines[k];
       if (l.c === 3 && !this.opt.trails) continue;
-      const w = wid?.get(k) ?? null;
-      const hw = w ? w.hw : this.halfWidth(l.c); // W1: highway lines have their own width, all other roads the class half width
+      const hnm = l.h !== undefined && hwNames ? hwNames[l.h] : undefined;
+      const w = wid?.get(k) ?? minorWidth(this.tiles?.widths?.minor, hnm, l.l, this.tiles?.widths?.maxLanesMinor); // W1: highway record, W2: type table for every other road
+      const hw = w ? w.hw : this.halfWidth(l.c); // no record and no type entry: the class half width
       if (prof && this.bed) this.addToBed(l, prof.z[k], prof.u, hwNames, hw);
       const li = this.lines.length;
       const line: Line = { hn: l.h !== undefined && hwNames ? hwNames[l.h] : undefined, median: l.m, bridge: l.b === 1, hw, w, c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
@@ -482,7 +483,7 @@ export class RoadLines {
       minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
     }
     const hw = L.hw;
-    return { line: li, cls: L.c, hw, cw: L.w ? L.w.cw : 0, div: L.w ? L.w.divided : false, d0: e.d0, d1: e.d1, pts, minX: minX - hw - 2, maxX: maxX + hw + 2, minZ: minZ - hw - 2, maxZ: maxZ + hw + 2 };
+    return { line: li, cls: L.c, hw, cw: L.w && L.w.marked ? L.w.cw : 0, div: L.w ? L.w.divided : false, d0: e.d0, d1: e.d1, pts, minX: minX - hw - 2, maxX: maxX + hw + 2, minZ: minZ - hw - 2, maxZ: maxZ + hw + 2 };
   }
 
   private inBridge(L: Line, d: number): boolean {
@@ -530,7 +531,7 @@ export class RoadLines {
       const L = this.lines[s.li];
       const hw = s.hw;
       const W = L.w; // W1: highway line with a width record (carriageway + shoulders + lane marking)
-      const lines = lod === 0 && (W !== null || hw >= SF.linesFrom);
+      const lines = lod === 0 && (W !== null ? W.marked : hw >= SF.linesFrom);
       const dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len, nx = -dz, nz = dx;
       for (let t = 0; t < s.len; t += step) {
         const px = s.ax + dx * t, pz = s.az + dz * t;

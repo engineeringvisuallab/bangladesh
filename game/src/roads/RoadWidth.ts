@@ -11,7 +11,9 @@
  */
 export const WF = { divided: 1, osmLanes: 2, gapClamped: 4, lanesUncertain: 8, partnerLeft: 16, partnerRight: 32 } as const;
 
-export interface WidthSource { u: number; laneW?: number; tiles: Record<string, number[][]> }
+/** W2: width of one OSM highway type for the roads that have no per-line record (secondary ... footway). Metres. ESTIMATES (see road_width.json). */
+export interface MinorType { lanes: number; laneW: number; minCw: number; shoulder: number; marked: boolean }
+export interface WidthSource { u: number; laneW?: number; tiles: Record<string, number[][]>; /** W2 per highway type table (absent in a W1 file: those roads keep the class half width). */ minor?: Record<string, MinorType>; maxLanesMinor?: number }
 
 export interface LineWidth {
   lanes: number;
@@ -27,6 +29,8 @@ export interface LineWidth {
   flags: number;
   source: 'osm lanes' | 'class default';
   confidence: number;
+  /** W2: draw edge / centre / lane lines (false for narrow lanes and streets: plain asphalt). Highway records are always marked. */
+  marked: boolean;
 }
 
 export function decodeWidth(rec: number[], u: number): LineWidth {
@@ -37,7 +41,22 @@ export function decodeWidth(rec: number[], u: number): LineWidth {
     partner: (flags & WF.partnerLeft) !== 0 ? 1 : (flags & WF.partnerRight) !== 0 ? -1 : 0, flags,
     source: fromData ? 'osm lanes' : 'class default',
     confidence: fromData ? ((flags & WF.lanesUncertain) !== 0 ? 0.5 : 0.7) : 0.4,
+    marked: true,
   };
+}
+
+/**
+ * W2: the width of a line that has no highway record, from its OSM highway type and the `lanes` tag (`laneTag`, 0 / undefined = none).
+ * cw = lanes x laneW (tag clamped 1..maxLanes, else the type default), never below minCw; hw = cw / 2 + paved shoulder. null = unknown type (the class half width is used).
+ * Source / confidence: tag present 'osm lanes' 0.6, else 'class default' 0.3 (type table, not measured).
+ */
+export function minorWidth(tbl: Record<string, MinorType> | undefined, hn: string | undefined, laneTag: number | undefined, maxLanes = 6): LineWidth | null {
+  const t = tbl && hn ? tbl[hn] : undefined;
+  if (!t) return null;
+  const tagged = laneTag !== undefined && laneTag > 0;
+  const lanes = tagged ? Math.max(1, Math.min(maxLanes, Math.round(laneTag!))) : t.lanes;
+  const cw = Math.max(t.minCw, lanes * t.laneW);
+  return { lanes, cw, sh: t.shoulder, hw: cw / 2 + t.shoulder, divided: false, gap: 0, partner: 0, flags: tagged ? WF.osmLanes : 0, source: tagged ? 'osm lanes' : 'class default', confidence: tagged ? 0.6 : 0.3, marked: t.marked };
 }
 
 /** Records of one tile -> map line index (position in the tile file) -> width. */

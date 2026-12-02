@@ -1,16 +1,116 @@
 {
- "v": 1,
- "note": "W1 road width database (highways first). ESTIMATES from the RHD notes of the master prompt (docs/ROAD_RAIL_MASTER_PROMPT.md), NOT a survey. Read by tools/preprocess/make_road_widths.py (writes roads/width_hw.json, one record per highway line) and by the game for colours only. Priority engine: (1) measured width in the data, (2) road inventory, (3) RHD / LGED design type, (4) lane count from the data (OSM `lanes`), (5) class default below, (6) fallback. The tiles have NO measured width / inventory / design type, so only 4 and 5 are used. Nothing here says a national highway is 4 or 6 lanes: the default is 2 lanes per carriageway until the data says more.",
+ "v": 2,
+ "note": "W1 road width database (highways first). ESTIMATES from the RHD notes of the master prompt (docs/ROAD_RAIL_MASTER_PROMPT.md), NOT a survey. Read by tools/preprocess/make_road_widths.py (writes roads/width_hw.json, one record per highway line) and by the game for colours only. Priority engine: (1) measured width in the data, (2) road inventory, (3) RHD / LGED design type, (4) lane count from the data (OSM `lanes`), (5) class default below, (6) fallback. The tiles have NO measured width / inventory / design type, so only 4 and 5 are used. Nothing here says a national highway is 4 or 6 lanes: the default is 2 lanes per carriageway until the data says more. W2 (v2): `minor` = per OSM highway type table for ALL other roads (secondary, tertiary, unclassified, residential, living_street, service, road, track, path, footway): ESTIMATES (typical Bangladesh LGED / city street widths), NOT a survey. cw = lanes x laneW (lanes = OSM `lanes` tag clamped 1..6, else the type default), never narrower than minCw; paved shoulder `shoulder` each side; `marked` = draw edge / centre lines. Copied into roads/width_hw.json by make_road_widths.py, the game builds the width from the line's highway type (`h`) + lane tag (`l`).",
  "unit": 0.1,
  "laneW": 3.65,
  "shoulder": 1.5,
  "medianMin": 0.8,
- "divided": { "minGap": 4, "maxGap": 40, "minParallel": 0.94, "minMatchFrac": 0.5, "minLine": 20 },
- "types": ["motorway", "trunk", "primary"],
- "lanesDefault": { "motorway": 2, "trunk": 2, "primary": 2 },
+ "divided": {
+  "minGap": 4,
+  "maxGap": 40,
+  "minParallel": 0.94,
+  "minMatchFrac": 0.5,
+  "minLine": 20
+ },
+ "types": [
+  "motorway",
+  "trunk",
+  "primary"
+ ],
+ "lanesDefault": {
+  "motorway": 2,
+  "trunk": 2,
+  "primary": 2
+ },
  "lanesUncertainAbove": 4,
  "rhdReference": {
-  "type1": "3+3 divided, 2 x 11.0 m", "type2": "2+2 divided, 2 x 7.3 m", "type3": "2 lane 7.3 m", "type4": "2 lane 6.2 m", "type5": "2 lane 5.5 m", "type6": "1 lane 3.7 m", "pavedShoulder": 1.5
+  "type1": "3+3 divided, 2 x 11.0 m",
+  "type2": "2+2 divided, 2 x 7.3 m",
+  "type3": "2 lane 7.3 m",
+  "type4": "2 lane 6.2 m",
+  "type5": "2 lane 5.5 m",
+  "type6": "1 lane 3.7 m",
+  "pavedShoulder": 1.5
  },
- "flags": { "divided": 1, "osmLanes": 2, "gapClamped": 4, "lanesUncertain": 8, "partnerLeft": 16, "partnerRight": 32 }
+ "flags": {
+  "divided": 1,
+  "osmLanes": 2,
+  "gapClamped": 4,
+  "lanesUncertain": 8,
+  "partnerLeft": 16,
+  "partnerRight": 32
+ },
+ "minor": {
+  "secondary": {
+   "lanes": 2,
+   "laneW": 3.35,
+   "minCw": 5.5,
+   "shoulder": 1.0,
+   "marked": true
+  },
+  "tertiary": {
+   "lanes": 2,
+   "laneW": 3.0,
+   "minCw": 5.0,
+   "shoulder": 0.75,
+   "marked": true
+  },
+  "unclassified": {
+   "lanes": 2,
+   "laneW": 2.5,
+   "minCw": 3.0,
+   "shoulder": 0.5,
+   "marked": false
+  },
+  "residential": {
+   "lanes": 2,
+   "laneW": 2.4,
+   "minCw": 3.0,
+   "shoulder": 0.3,
+   "marked": false
+  },
+  "living_street": {
+   "lanes": 1,
+   "laneW": 3.0,
+   "minCw": 2.5,
+   "shoulder": 0.0,
+   "marked": false
+  },
+  "service": {
+   "lanes": 1,
+   "laneW": 3.0,
+   "minCw": 2.5,
+   "shoulder": 0.0,
+   "marked": false
+  },
+  "road": {
+   "lanes": 2,
+   "laneW": 2.75,
+   "minCw": 3.0,
+   "shoulder": 0.5,
+   "marked": false
+  },
+  "track": {
+   "lanes": 1,
+   "laneW": 2.5,
+   "minCw": 2.0,
+   "shoulder": 0.0,
+   "marked": false
+  },
+  "path": {
+   "lanes": 1,
+   "laneW": 1.2,
+   "minCw": 1.0,
+   "shoulder": 0.0,
+   "marked": false
+  },
+  "footway": {
+   "lanes": 1,
+   "laneW": 1.5,
+   "minCw": 1.0,
+   "shoulder": 0.0,
+   "marked": false
+  }
+ },
+ "maxLanesMinor": 6
 }

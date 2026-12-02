@@ -10,6 +10,7 @@ import { Player } from '../characters';
 import { WeatherSystem } from '../weather';
 import { Explosions } from '../combat/Explosions';
 import { CombatEffects } from '../combat/CombatEffects';
+import { RoadGraph, TrafficManager } from '../traffic';
 import { VehicleHUD } from '../ui/VehicleHUD';
 import { VehicleMenu } from '../ui/VehicleMenu';
 import { type Vehicle, VehicleManager, NightLamps, CabinState, SPECS } from '../vehicles';
@@ -40,7 +41,7 @@ import { CoordHud } from '../ui/CoordHud';
 import { MiniMap } from '../ui/MiniMap';
 import { setGeoOrigin } from '../geo/GameGeo';
 import { Config } from './Config';
-import { RoadLines, setBdRoadLines } from '../roads/RoadLines';
+import { RoadLines, getBdRoadLines, setBdRoadLines } from '../roads/RoadLines';
 import { RailLines, setBdRailLines } from '../rail/RailLines';
 import { BusStops, setBdBusStops } from '../roads/BusStops';
 import { setBdBorder } from '../world/BorderWall';
@@ -92,6 +93,8 @@ export class Engine {
   /** Blasts, crash sparks and vehicle fire / smoke (Step: fire). */
   private effects!: CombatEffects;
   private explosions!: Explosions;
+  /** Lean AI traffic on the real roads (Step 2a); null when `Config.traffic.enabled` is off or there are no roads. */
+  private traffic: TrafficManager | null = null;
   private vehicleMenu: VehicleMenu;
   private voice: VoiceManager;
   private hud: HUD;
@@ -254,6 +257,18 @@ export class Engine {
     this.vehicles.setFx(this.explosions);
     bus.on('origin:shift', ({ dx, dz }) => this.effects.shift(dx, dz));
 
+    // --- AI traffic: roads stream in tile by tile (RoadLines), every car road goes into the graph; cars appear near the player ---
+    const roadLines = getBdRoadLines();
+    if (Config.traffic.enabled && roadLines) {
+      const graph = new RoadGraph();
+      roadLines.setTrafficSink((l) => graph.add(l));
+      this.traffic = new TrafficManager({
+        vehicles: this.vehicles, graph, terrain: T,
+        hasGround: (x, z) => this.world.terrainPhysics.hasColliderAt(x, z),
+        onFoot: () => (this.player.active && this.player.ready && !this.player.inVehicle ? this.player.getWorldPosition(new THREE.Vector3()) : null),
+      });
+    }
+
     this.voice = new VoiceManager(new Subtitles(container));
     this.weather = new WeatherSystem({
       scene: this.scene,
@@ -401,6 +416,7 @@ export class Engine {
   /** 60 Hz: physics only. */
   private fixedUpdate = (dt: number): void => {
     this.player.fixedUpdate(dt);
+    this.traffic?.fixedUpdate(dt);
     this.vehicles.fixedUpdate(dt);
     this.boats.fixedUpdate(dt);
     this.physics.step();
@@ -467,6 +483,7 @@ export class Engine {
 
     this.player.update(dt, alpha);
     this.vehicles.update(alpha, this.world.playerWorld, dt);
+    this.traffic?.update(dt, this.world.playerWorld);
     this.explosions.update(dt);
     this.effects.update(dt);
     this.boats.update(dt, alpha, this.world.playerWorld);

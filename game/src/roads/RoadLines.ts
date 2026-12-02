@@ -32,7 +32,9 @@ const HW_RANK: Record<string, number> = {
 };
 
 interface Seg { hw: number; ax: number; az: number; bx: number; bz: number; len: number; c: number; n: number; li: number; d0: number; minX: number; maxX: number; minZ: number; maxZ: number }
-interface Line { hw: number; w: LineWidth | null; c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
+/** One road line as the traffic system sees it (handed over when a tile is added). `hn` = OSM highway type name, `median` 0 = ordinary / 1,2 = divided carriageway. */
+export interface TrafficLine { id: number; c: number; hn: string | undefined; halfWidth: number; median: number; bridge: boolean; xs: number[]; zs: number[]; length: number }
+interface Line { hn?: string; median: number; bridge: boolean; hw: number; w: LineWidth | null; c: number; length: number; xs: number[]; zs: number[]; cum: number[]; scanned: boolean; bridges: Bridge[] }
 
 /** Class colours of the centre lines: primary red, secondary yellow, other road white, trail grey. */
 export const COLOURS: [number, number, number][] = [[1, 0.23, 0.19], [1, 0.84, 0.04], [0.95, 0.95, 0.95], [0.6, 0.63, 0.66]];
@@ -116,6 +118,13 @@ export class RoadLines {
   readonly bridges: Bridge[] = [];
   private readonly reach: number;
 
+  /** Traffic (AI cars) gets every road line as its tile arrives; lines that are already loaded are replayed when the sink is set. */
+  private trafficSink: ((l: TrafficLine) => void) | null = null;
+  setTrafficSink(fn: ((l: TrafficLine) => void) | null): void {
+    this.trafficSink = fn;
+    if (fn) this.lines.forEach((L, id) => fn({ id, c: L.c, hn: L.hn, halfWidth: L.hw, median: L.median, bridge: L.bridge, xs: L.xs, zs: L.zs, length: L.length }));
+  }
+
   /** Bumps every time a tile has been added (labels rebuild on it). */
   version = 0;
   private nameIdx = new Map<string, number>();
@@ -155,7 +164,7 @@ export class RoadLines {
       const hw = w ? w.hw : this.halfWidth(l.c); // W1: highway lines have their own width, all other roads the class half width
       if (prof && this.bed) this.addToBed(l, prof.z[k], prof.u, hwNames, hw);
       const li = this.lines.length;
-      const line: Line = { hw, w, c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
+      const line: Line = { hn: l.h !== undefined && hwNames ? hwNames[l.h] : undefined, median: l.m, bridge: l.b === 1, hw, w, c: l.c, length: 0, xs: [l.p[0]], zs: [l.p[1]], cum: [0], scanned: false, bridges: [] };
       this.lines.push(line);
       let x = l.p[0], z = l.p[1];
       for (let i = 2; i + 1 < l.p.length; i += 2) {
@@ -171,6 +180,7 @@ export class RoadLines {
         }
         x = nx; z = nz;
       }
+      if (this.trafficSink && line.xs.length >= 2) this.trafficSink({ id: li, c: line.c, hn: line.hn, halfWidth: line.hw, median: line.median, bridge: line.bridge, xs: line.xs, zs: line.zs, length: line.length });
     }
     this.version++;
   }

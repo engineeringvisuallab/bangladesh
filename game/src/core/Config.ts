@@ -229,6 +229,8 @@ export const Config = {
     run: 5.2,
   },
   traffic: {
+    /** AI cars on the real roads (Step 2a, lean): `max` cars at once, appear `spawnMin`..`spawnMax` m from the player, removed beyond `removeDist` m, one spawn try every `interval` s. */
+    enabled: true, max: 12, spawnMin: 80, spawnMax: 230, removeDist: 320, interval: 0.6,
     energy: { startMin: 0.35, lowAt: 0.28, floor: 0.06, lowStartMin: 0.12, lowStartMax: 0.26, lowShare: 0.4, nearStationM: 900, fuelSeconds: 9, chargeSeconds: 14 },
   },
   /**

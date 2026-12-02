@@ -11,6 +11,7 @@ import type { VehicleFx } from './VehicleFx';
 import { Vehicle, type DriveInput, type Driver, type VehicleDeps } from './Vehicle';
 import type { VehicleSpec } from './VehicleSpec';
 import { VehicleAudio } from './VehicleAudio';
+import type { AIDriver } from '../traffic/AIDriver';
 
 export interface VehicleManagerDeps {
   vehicle: VehicleDeps;
@@ -79,6 +80,16 @@ export class VehicleManager {
     const s = body === undefined ? spec : { ...spec, look: { ...spec.look, body } };
     const v = new Vehicle(this.d.vehicle, s, world, yaw);
     v.seatDriver(driver);
+    this.vehicles.push(v);
+    this.byHandle.set(v.collider.handle, v);
+    return v;
+  }
+
+  /** AI traffic car (Step 2a): driven by `brain`, no person inside (people come in a later step). Not persistent: TrafficManager removes it. */
+  spawnAI(spec: VehicleSpec, world: THREE.Vector3, yaw: number, brain: AIDriver, body?: number): Vehicle {
+    const s = body === undefined ? spec : { ...spec, look: { ...spec.look, body } };
+    const v = new Vehicle(this.d.vehicle, s, world, yaw);
+    v.ai = brain;
     this.vehicles.push(v);
     this.byHandle.set(v.collider.handle, v);
     return v;

@@ -17,7 +17,8 @@ import { type Vehicle, VehicleManager, NightLamps, CabinState, SPECS } from '../
 import { BoatManager, findWaterSpot } from '../boats';
 import { BoatHUD } from '../ui/BoatHUD';
 import { VehicleModel } from '../vehicles/VehicleModel';
-import { PersonModel, ENGINEER_LOOK } from '../people';
+import { PersonModel, ENGINEER_LOOK, PeopleManager } from '../people';
+import { TrainManager } from '../trains';
 import { InputManager } from '../input/InputManager';
 import { VoiceManager } from '../audio/VoiceManager';
 import { Environment } from '../environment';
@@ -42,7 +43,7 @@ import { MiniMap } from '../ui/MiniMap';
 import { setGeoOrigin } from '../geo/GameGeo';
 import { Config } from './Config';
 import { RoadLines, getBdRoadLines, setBdRoadLines } from '../roads/RoadLines';
-import { RailLines, setBdRailLines } from '../rail/RailLines';
+import { RailLines, setBdRailLines, getBdRailLines } from '../rail/RailLines';
 import { BusStops, setBdBusStops } from '../roads/BusStops';
 import { setBdBorder } from '../world/BorderWall';
 import { EventBus, type Bus, type EngineEvents } from './EventBus';
@@ -95,6 +96,10 @@ export class Engine {
   private explosions!: Explosions;
   /** Lean AI traffic on the real roads (Step 2a); null when `Config.traffic.enabled` is off or there are no roads. */
   private traffic: TrafficManager | null = null;
+  /** Lean walking people on the real roads (Step 2b); null when off or there are no roads. */
+  private people: PeopleManager | null = null;
+  /** Prototype train on the real rails with the Bangladesh horn (Step R5); null when off or there is no rail data. */
+  private trains: TrainManager | null = null;
   private vehicleMenu: VehicleMenu;
   private voice: VoiceManager;
   private hud: HUD;
@@ -250,8 +255,9 @@ export class Engine {
 
     // --- fire / blasts: a burst or burning vehicle gets flames, smoke, a bang and hurts what is near (people: later step) ---
     this.effects = new CombatEffects(this.scene);
+    const victims = { list: (): PeopleManager['onFoot'] => this.people?.onFoot ?? [] };
     this.explosions = new Explosions({
-      scene: this.scene, origin: this.world.origin, terrain: T, people: null, vehicles: this.vehicles,
+      scene: this.scene, origin: this.world.origin, terrain: T, people: { get onFoot() { return victims.list(); }, damage: (p, a, b, c) => this.people?.damage(p, a, b, c) }, vehicles: this.vehicles,
       effects: this.effects, listener: (out) => out.copy(this.world.playerWorld),
     });
     this.vehicles.setFx(this.explosions);
@@ -266,6 +272,22 @@ export class Engine {
         vehicles: this.vehicles, graph, terrain: T,
         hasGround: (x, z) => this.world.terrainPhysics.hasColliderAt(x, z),
         onFoot: () => (this.player.active && this.player.ready && !this.player.inVehicle ? this.player.getWorldPosition(new THREE.Vector3()) : null),
+      });
+      if (Config.people.enabled) {
+        this.people = new PeopleManager({
+          scene: this.scene, origin: this.world.origin, terrain: T, graph, vehicles: this.vehicles,
+          hasGround: (x, z) => this.world.terrainPhysics.hasColliderAt(x, z),
+        });
+      }
+    }
+
+    // --- prototype train on the real rails (only when the rail data is loaded) ---
+    const railLines = getBdRailLines();
+    if (Config.trains.enabled && railLines) {
+      const s = T.makeSample();
+      this.trains = new TrainManager({
+        file: railLines.file, root: this.world.root,
+        groundAt: (x, z) => { T.sample(x, z, s); return !Number.isNaN(s.water) && s.h < s.water ? s.water : s.h; },
       });
     }
 
@@ -484,6 +506,8 @@ export class Engine {
     this.player.update(dt, alpha);
     this.vehicles.update(alpha, this.world.playerWorld, dt);
     this.traffic?.update(dt, this.world.playerWorld);
+    this.people?.update(dt, this.world.playerWorld);
+    this.trains?.update(dt, this.world.playerWorld);
     this.explosions.update(dt);
     this.effects.update(dt);
     this.boats.update(dt, alpha, this.world.playerWorld);
@@ -621,6 +645,7 @@ export class Engine {
     if (this.voice.isMuted !== muted) this.voice.toggleMute();
     this.vehicles.setMuted(muted);
     this.explosions?.setMuted(muted);
+    this.trains?.setMuted(muted);
     this.boats?.setMuted(muted);
     this.weather?.setMuted(muted);
     this.hudSettings.set('muted', muted);
@@ -720,6 +745,8 @@ export class Engine {
     this.settingsMenu.dispose();
     this.vehicleMenu.dispose();
     this.boats.dispose();
+    this.people?.dispose();
+    this.trains?.dispose();
     this.explosions.dispose();
     this.effects.dispose();
     this.vehicles.dispose();

@@ -227,7 +227,11 @@ export const Config = {
   /** Draw / unload distances (m) of the streaming system (master prompt section 4). The last one is the load radius; beyond it detail is unloaded. */
   people: {
     run: 5.2,
+    /** LEAN PEOPLE (Step 2b): passers-by walking along the real roads. `max` at once, appear `spawnMin`..`spawnMax` m from the player, removed beyond `removeDist` m, one spawn try every `interval` s. */
+    enabled: true, max: 14, spawnMin: 30, spawnMax: 140, removeDist: 200, interval: 0.8,
   },
+  /** PROTOTYPE TRAIN (Step R5): one train on the real rails near the player. `speed` m/s, `cars` incl. 2 locomotives, `range` m = drawn / audible, horn every hornMin..hornMax s. */
+  trains: { enabled: true, cars: 7, speed: 22, range: 2500, hornMin: 25, hornMax: 60 },
   traffic: {
     /** AI cars on the real roads (Step 2a, lean): `max` cars at once, appear `spawnMin`..`spawnMax` m from the player, removed beyond `removeDist` m, one spawn try every `interval` s. */
     enabled: true, max: 12, spawnMin: 80, spawnMax: 230, removeDist: 320, interval: 0.6,

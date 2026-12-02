@@ -24,6 +24,7 @@
     "test:stream": "tsx scripts/stream-test.ts",
     "test:dem": "tsx scripts/dem-test.ts",
     "test:rail": "tsx scripts/rail-test.ts",
+    "test:train": "tsx scripts/train-test.ts",
     "test:bus": "tsx scripts/busstop-test.ts",
     "test:pkg": "tsx scripts/pkg-test.ts",
     "test:bed": "tsx scripts/bed-test.ts",

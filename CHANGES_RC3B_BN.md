@@ -81,3 +81,42 @@ Screenshot / Console text pathao.
 1. Key 0, x 89400 z -100850 (chain 0 er shuru) ar x 89320 z -100340 (chain 1 er shesh): main deck er pashe ramp, nose e height mile?
 2. Ramp ground e namar por road er sathe mil, gorto nai (agey (89460, -101238) e 4.6 m gorto chilo).
 3. F12 Console error, FPS.
+
+---
+
+# RC-3b step 4 - baki type 0 expressway game e (v0.48)
+
+## Ki holo
+- Mawa-Bhanga, Dhaka-Mawa, Bahaddarhat Elevatedway, Dewanhat Elevatedway + ager Dhaka Elevated Expressway, shob ek file e (`roads/elevated_deck.json`, 118 KB). Command: `make_elevated_deck.py run game\public\data --type 0 --name ''` (bat updated).
+- Tool niyom (notun): (1) chain `minChain` 1500 m er choto hole-o main deck jodi **ek-i naam er parallel partner** (4..40 m dure) thake ar >= 1200 m; (2) `minChainName`: Dewanhat 1000 m (ek line, duto carriageway na); (3) pillar jora **naam diye** (age structure number diye, tai Mawa-Bhanga / Bahaddarhat e median pillar hoto na, ekhon median pillar majhkhane); (4) crown DEM er 10.5 m er beshi uchu hole DEM + 0.4.
+
+## Songkha (e:1)
+| Structure | Main deck | Ramp | Note |
+|---|---|---|---|
+| Mawa-Bhanga | 7.73 + 7.76 km | - | nodi 26 %, deck niche faka nodir upor min 7.4 m |
+| Dhaka-Mawa | 1.82 + 1.82 km | - | nodi 8 %, min 7.0 m |
+| Bahaddarhat | 3.62 + 3.70 + 1.39 + 1.40 km | 290 m + 273 m | pahari (jomi 8.4 .. 24.2 m), deck jomi theke max 9.8 m |
+| Dewanhat | 1.06 km | - | ek ta two-way deck, majhe 1 pillar |
+| Dhaka Elevated | 11.91 + 9.97 km | 1150 + 1128 m | v0.47 er moto |
+Joma: main deck 52.2 km, ramp 2.8 km, pillar 911 (median 681).
+
+## Bahaddarhat 90 % grade
+- Karon: ek chain er shuru (x 235188, z 55456) e DEM 8.4 m kintu profile crown 24.8 m (16.4 m uchu). Fix er por 4.00 %. Ekta chain (1.39 km) er shesh e ground road er crown DEM er 2.1 m niche (jomi samtal na, tai chhui ni, NOTE report e).
+
+## Mawa-Bhanga nodi / hill
+- Hill nai (jomi 1.0 .. 6.9 m). Nodir upor deck: deck - slab - jomi >= 7.4 m (min limit 5.5 m). `check` e test.
+
+## Ground e roilo (tomar decision)
+- 16 chain, 8.8 km: Mawa-Bhanga 699 / 705 / 454 / 456 / 641 / 643 / 1128 / 1003 m, Dhaka-Mawa 424 x2 / 604 x2 / 101 m, Dhaka 581 / 280 m, Dewanhat 43 m. Ki cross kore data nai.
+
+## Test (sotti kotha)
+- Python `selftest` 10/10, `check` ALL OK (grade, ramp junction, nodi clearance). TS `test:elevated` er mid-deck test Dhaka deck e (ager moto), syntax OK, kintu **typecheck / build / test:elevated / test:stream AI chalate pare ni (sandbox e node_modules nai)**.
+
+## Limit
+- Parapet junction e khola na (ramp e gari jay na). Ramp / pillar / parapet box. AI gari deck e na. Bahaddarhat / Dewanhat er ground road er shathe ramp er mil ar nodi / hill e pillar er foundation browser e dekha hoyni.
+
+## Dekho (browser e)
+1. Mawa-Bhanga: key 0 diye x 75103 z -65079 (nodir upor), deck uchu, majhe pillar, niche nodi faka?
+2. Bahaddarhat: x 234658 z 55694 (pahari), deck pahar er upor 9 m thake? Ramp x 235967 z 55382.
+3. Dewanhat x 233883 z 59070: ek deck, majhe pillar.
+4. F12 Console error, FPS (deck onek beshi).

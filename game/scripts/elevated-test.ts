@@ -111,7 +111,7 @@ let jb = 0;
 for (let i = 0; i + 1 < rl.bridges.length; i++) { const a = rl.bridges[i], b = rl.bridges[i + 1]; const pa = a.pts[a.pts.length - 1], pb = b.pts[0]; if (Math.hypot(pa.x - pb.x, pa.z - pb.z) > 1 && Math.hypot(pa.x - pb.x, pa.z - pb.z) < 200 === false) continue; if (Math.hypot(pa.x - pb.x, pa.z - pb.z) < 0.01 && Math.abs(pa.y - pb.y) > 0.01) jb++; }
 ok(jb === 0, 'pieces share their end points (no height jump)');
 // embankment: low ramp raised, mid deck leaves the ground alone
-const d0 = mains[0], rampI = 3, midI = Math.floor(d0.xs.length / 2);
+const d0 = mains.find((d) => d.n.startsWith('Dhaka Elevated')) ?? mains[0], rampI = 3, midI = Math.floor(d0.xs.length / 2);
 const gr = ground(d0.xs[rampI], d0.zs[rampI]), er = bed.apply(d0.xs[rampI], d0.zs[rampI], gr);
 ok(d0.ys[rampI] - gr < E.fillBelow ? er > gr + 0.05 || d0.ys[rampI] - E.bedDrop <= gr + 0.05 : true, `ramp point: ground ${gr.toFixed(2)} -> embankment ${er.toFixed(2)} (deck ${d0.ys[rampI].toFixed(2)})`);
 const gm = ground(d0.xs[midI], d0.zs[midI]), em = bed.apply(d0.xs[midI], d0.zs[midI], gm);

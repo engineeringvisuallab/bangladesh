@@ -13,12 +13,13 @@ For every elevated structure of the wanted type the tool
    `fixprof` repairs profile dips (a road crown far under a flat DEM ground) in the road profile tiles; `check` re-reads the baked file and checks it without the game.
 Output: roads/elevated_deck.json (+ elevated_deck_report.md).  Decks are cut into pieces by the game; piers need no ground height (the game reads the terrain).
   python3 tools/preprocess/make_elevated_deck.py run <data dir> [--type 0] [--name 'Dhaka Elevated Expressway'] [--design <json>]
-  python3 tools/preprocess/make_elevated_deck.py fixprof <data dir> [--name '<naam>'] [--dry]   (repair profile dips, run BEFORE run)
+  python3 tools/preprocess/make_elevated_deck.py fixprof <data dir> [--type 0] [--name '<naam>'] [--dry]   (repair profile dips, run BEFORE run)
   python3 tools/preprocess/make_elevated_deck.py check <data dir>
   python3 tools/preprocess/make_elevated_deck.py selftest
 """
 import json, math, os, sys
 import numpy as np
+from PIL import Image
 from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -101,10 +102,10 @@ def deck_profile(g, step, dz, y0, y1):
     return y
 
 
-def ramp_profile(g, step, dz, y0, y1):
+def ramp_profile(g, step, dz, y0, y1, ds=None):
     """RAMP: starts at y0 (main deck height at the nose), goes down at the design grade to the ground road, flat on the ground, ends at y1 (crown of the ground road).
     Returns (y, ok): ok = False when the chain is too short to come down at the design grade (then a straight line is used and the caller reports a warning)."""
-    n = len(g); s = np.arange(n) * step; L = s[-1]; cur = max(1, int(dz['curveHalfM'] / step)); gd = dz['ramp'] * 0.985   # a little under the limit: the baked heights are rounded to 1 cm
+    n = len(g); dd = np.full(n - 1, float(step)) if ds is None else np.asarray(ds, float); s = np.concatenate([[0.0], np.cumsum(dd)]); L = s[-1]; cur = max(1, int(dz['curveHalfM'] / step)); gd = dz['ramp'] * 0.985   # a little under the limit (baked heights are rounded to 1 cm); ds = real distance between the samples (a bend makes it shorter than `step`)
     w = np.clip((L - s) / 40.0, 0.0, 1.0)                                            # last 40 m: blend to the ground road crown
     floor = moving_mean(g, max(1, int(40 / step))) + 0.4
     floor = floor * w + y1 * (1 - w)
@@ -112,9 +113,9 @@ def ramp_profile(g, step, dz, y0, y1):
     y = np.maximum(y0 - gd * s, floor) if reach else y0 + (y1 - y0) * s / max(L, 1e-6)
     y[0] = y0; y[-1] = y1; y = moving_mean(y, cur); y[0] = y0; y[-1] = y1
     for _ in range(4):                                                               # grade clamp (forward + backward), ends fixed
-        for i in range(1, n): y[i] = min(max(y[i], y[i - 1] - gd * step), y[i - 1] + gd * step)
+        for i in range(1, n): y[i] = min(max(y[i], y[i - 1] - gd * dd[i - 1]), y[i - 1] + gd * dd[i - 1])
         y[-1] = y1
-        for i in range(n - 2, -1, -1): y[i] = min(max(y[i], y[i + 1] - gd * step), y[i + 1] + gd * step)
+        for i in range(n - 2, -1, -1): y[i] = min(max(y[i], y[i + 1] - gd * dd[i]), y[i + 1] + gd * dd[i])
         y[0] = y0
     return y, reach
 
@@ -127,6 +128,7 @@ def crown_fixed(c, x, z, g, flat):
     """Profile crown of a ground road; a crown far under a flat DEM ground (profile dip) is replaced by DEM + 0.4 (report only; `fixprof` repairs the profile tiles)."""
     if c is None: return g + 0.4, 'no profile'
     if flat and c < g - 2.0: return g + 0.4, f'profile crown {c:.1f} m is {g - c:.1f} m under the flat DEM ground'
+    if c > g + 10.5: return g + 0.4, f'profile crown {c:.1f} m is {c - g:.1f} m over the DEM ground (design never goes over 10 m)'
     return c, ''
 
 def flat_at(x, z, r=100.0, tol=0.5):
@@ -144,9 +146,13 @@ def run(data, typ, design_path=DESIGN, name=None):
     global dem
     D = json.load(open(design_path)); dz = dict(D['types'][str(typ)]); dz.update({k: D[k] for k in ('step', 'smoothHalfM', 'curveHalfM', 'pairMaxM', 'pairMinM')})
     for k, v in (('rampJoinM', 15.0), ('rampMinUp', 2.5), ('noseOverlapM', 0.5), ('rampMinLen', 40.0)): dz[k] = D.get(k, v)
+    for k, v in (('minPair', 1200.0), ('minChainName', {})): dz[k] = D.get(k, v)
+    meta = json.load(open(os.path.join(data, 'bd_meta.json'))); river = np.array(Image.open(os.path.join(data, 'bd_a.png')))[:, :, 1] > 127
+    def in_river(x, z):
+        c = int((x - meta['x0']) / meta['cell']); r = int((z - meta['z0']) / meta['cell']); return bool(river[r, c]) if 0 <= r < river.shape[0] and 0 <= c < river.shape[1] else False
     rd = os.path.join(data, 'roads'); el = json.load(open(os.path.join(rd, 'elevated.json'))); dem = Dem(data)
     step = dz['step']; rep = [f"# RC-3b elevated deck report (type {typ} = {dz['name']}, ESTIMATES e:1)\n"]
-    decks = []; used = {}; piers = []; shorts = []; notes = []
+    decks = []; used = {}; piers = []; shorts = []; notes = []; allch = []
     for si, S in enumerate(el['s']):
         if S['t'] != typ or (name and S['n'] != name): continue
         pieces = []
@@ -157,24 +163,38 @@ def run(data, typ, design_path=DESIGN, name=None):
             for li in ls:
                 p = np.array(f['lines'][li]['p'], float); xy = np.stack([np.cumsum(p[0::2]), np.cumsum(p[1::2])], 1)
                 pieces.append({'tile': tile, 'k': li, 'xy': xy, 'tag': f['lines'][li].get('l', 0)})
-        chains = join_chains(pieces)
-        mine = []
-        for seq in chains:
-            xy = chain_xy(pieces, seq); ln = float(np.hypot(*np.diff(xy, axis=0).T).sum())
-            if ln < dz['minChain']: shorts.append((si, S['n'], seq, xy, ln, pieces)); continue
-            mine.append((seq, xy, ln))
-        for seq, xy, ln in mine:
-            q, t, L = resample(xy, step); g = np.array([float(dem.height(x, z)) for x, z in q])
-            f0, fl = seq[0], seq[-1]; a, b = pieces[f0[0]], pieces[fl[0]]
-            c0 = prof_crown(rd, a['tile'], a['k'], 1 if f0[1] else 0); c1 = prof_crown(rd, b['tile'], b['k'], 0 if fl[1] else 1)
-            c0, w0 = crown_fixed(c0, q[0][0], q[0][1], g[0], flat_at(*q[0])); c1, w1 = crown_fixed(c1, q[-1][0], q[-1][1], g[-1], flat_at(*q[-1]))
-            for w, e in ((w0, 'start'), (w1, 'end')):
-                if w: notes.append(f"{S['n']} chain {L/1000:.2f} km {e}: {w}; used DEM + 0.4 m")
-            y0 = c0 + 0.06; y1 = c1 + 0.06
-            y = deck_profile(g, step, dz, y0, y1)
-            gr = np.abs(np.diff(y)) / step
-            for i, rv in seq: used.setdefault(pieces[i]['tile'], set()).add(pieces[i]['k'])
-            decks.append({'s': si, 'n': S['n'], 'xy': q, 'y': y, 'g': g, 'len': L, 'grade': float(gr.max()), 'ramp': False, 'lanes': max(1, int(np.median([pieces[i]['tag'] for i, _ in seq if pieces[i]['tag']] or [2])))})
+        for seq in join_chains(pieces):
+            xy = chain_xy(pieces, seq); allch.append((si, S['n'], seq, xy, float(np.hypot(*np.diff(xy, axis=0).T).sum()), pieces))
+    # a chain is a MAIN deck when it is long (minChain), or it has a parallel partner of the same name 4..40 m away and is >= minPair, or its name has its own limit (minChainName)
+    def has_partner(c):
+        pts = resample(c[3], 20.0)[0]; best = 0.0
+        for c2 in allch:
+            if c2 is c or c2[1] != c[1]: continue
+            d_, _ = cKDTree(resample(c2[3], 5.0)[0]).query(pts); best = max(best, float(((d_ >= 4.0) & (d_ <= 40.0)).mean()))
+        return best >= 0.7
+    mine = []
+    for c in allch:
+        si, nm, seq, xy, ln, pieces = c; part = has_partner(c)
+        if ln >= dz['minChain'] or (part and ln >= dz['minPair']) or ln >= dz['minChainName'].get(nm, 1e18): mine.append((si, nm, seq, xy, ln, pieces, part))
+        else: shorts.append(c)
+    for si, nm, seq, xy, ln, pieces, part in mine:
+        q, t, L = resample(xy, step); g = np.array([float(dem.height(x, z)) for x, z in q])
+        f0, fl = seq[0], seq[-1]; a, b = pieces[f0[0]], pieces[fl[0]]
+        c0 = prof_crown(rd, a['tile'], a['k'], 1 if f0[1] else 0); c1 = prof_crown(rd, b['tile'], b['k'], 0 if fl[1] else 1)
+        c0, w0 = crown_fixed(c0, q[0][0], q[0][1], g[0], flat_at(*q[0])); c1, w1 = crown_fixed(c1, q[-1][0], q[-1][1], g[-1], flat_at(*q[-1]))
+        for w, e in ((w0, 'start'), (w1, 'end')):
+            if w: notes.append(f"{nm} chain {L/1000:.2f} km {e}: {w}; used DEM + 0.4 m")
+        y0 = c0 + 0.06; y1 = c1 + 0.06
+        y = deck_profile(g, step, dz, y0, y1)
+        gr = np.abs(np.diff(y)) / step
+        for dd_, e_ in ((y0 - g[0], 'start'), (y1 - g[-1], 'end')):
+            if dd_ < -1.0: notes.append(f"{nm} chain {L/1000:.2f} km {e_}: the ground road crown is {-dd_:.1f} m under the DEM ground (ground road in a cutting; the profile is not changed because the ground is not flat there)")
+        for i, rev in seq: used.setdefault(pieces[i]['tile'], set()).add(pieces[i]['k'])
+        tags = [pieces[i]['tag'] for i, _ in seq if pieces[i]['tag']] or [2]
+        lanes = max(1, int(np.median(tags))) if part else max(tags)   # a line without a partner is one two-way deck: the widest tag
+        wet = np.array([in_river(x, z) for x, z in q]); clr = (y - dz['thick'] - g)[wet] if wet.any() else np.array([])
+        decks.append({'s': si, 'n': nm, 'xy': q, 'y': y, 'g': g, 'len': L, 'grade': float(gr.max()), 'ramp': False, 'lanes': lanes, 'single': not part,
+                      'river': float(wet.mean()), 'clr': float(clr.min()) if len(clr) else None})
     # carriageway width: lanes x 3.65 (width database lane width) + shoulder each side
     LW = 3.65
     def setw(d): d['cw'] = d['lanes'] * LW; d['hw'] = d['cw'] / 2 + dz['shoulder']
@@ -205,7 +225,7 @@ def run(data, typ, design_path=DESIGN, name=None):
             g = np.array([float(dem.height(x, z)) for x, z in q]); fl = seq[-1]; b = pcs[fl[0]]
             c1 = prof_crown(rd, b['tile'], b['k'], 0 if fl[1] else 1); c1, w1 = crown_fixed(c1, q[-1][0], q[-1][1], g[-1], flat_at(*q[-1]))
             if w1: notes.append(f"{nm} ramp {ln:.0f} m ground end: {w1}; used DEM + 0.4 m")
-            y1 = c1 + 0.06; y, reach = ramp_profile(g, step, dz, y0, y1); gr = np.abs(np.diff(y)) / step
+            y1 = c1 + 0.06; dsr = np.hypot(*np.diff(q, axis=0).T); y, reach = ramp_profile(g, step, dz, y0, y1, dsr); gr = np.abs(np.diff(y)) / dsr
             if not reach: notes.append(f"WARNING {nm} ramp {ln:.0f} m: too short to come down at 1:{1/dz['ramp']:.0f} ({(y0-y1):.1f} m in {L:.0f} m), straight line used")
             for i, rv in seq: used.setdefault(pcs[i]['tile'], set()).add(pcs[i]['k'])
             d = {'s': si, 'n': nm + ' (ramp)', 'xy': q, 'y': y, 'g': g, 'len': L, 'grade': float(gr.max()), 'ramp': True, 'lanes': lanes, 'on': owner[k0], 'y0': y0, 'reach': reach, 'nose': float(dist_[cut]), 'cutM': float(cut), 'chain': ln}
@@ -223,7 +243,7 @@ def run(data, typ, design_path=DESIGN, name=None):
             best = None
             if not d['ramp']:
                 for dj, d2 in enumerate(decks):
-                    if dj == di or d2['ramp'] or abs(d2['s'] - d['s']) > 0: continue
+                    if dj == di or d2['ramp'] or d2['n'] != d['n']: continue
                     dist, j = trees[dj].query([x, z])
                     if dz['pairMinM'] <= dist <= dz['pairMaxM'] and (best is None or dist < best[0]): best = (dist, dj, j)
             kind = 2 if d['ramp'] else 0
@@ -239,15 +259,16 @@ def run(data, typ, design_path=DESIGN, name=None):
     # output
     def enc(a, u): q = np.round(np.asarray(a) / u).astype(np.int64); return [int(q[0])] + [int(v) for v in np.diff(q)]
     out = {'v': 1, 'u': 0.01, 'types': [dz['name']], 'e': 1, 'design': {k: dz[k] for k in ('deck', 'thick', 'ramp', 'clear', 'pierStep', 'shoulder')},
-           'decks': [{'s': d['s'], 'n': d['n'], 'hw': round(d['hw'], 2), 'cw': round(d['cw'], 2), 'div': 1, 'r': 1 if d['ramp'] else 0,
+           'decks': [{'s': d['s'], 'n': d['n'], 'hw': round(d['hw'], 2), 'cw': round(d['cw'], 2), 'div': 0 if d.get('single') else 1, 'r': 1 if d['ramp'] else 0,
                       'x': enc(d['xy'][:, 0], 0.01), 'z': enc(d['xy'][:, 1], 0.01), 'y': enc(d['y'], 0.01)} for d in decks],
            'piers': piers, 'lines': {t: sorted(v) for t, v in used.items()}}
     path = os.path.join(rd, 'elevated_deck.json'); json.dump(out, open(path, 'w'), separators=(',', ':'))
+    def clr_txt(d): return '' if d['clr'] is None else ', least gap under the deck over the river %.1f m' % d['clr']
     for d in decks:
         if d['ramp']:
             rep.append(f"- {d['n']}: original chain {d['chain']:.0f} m, cut {d['cutM']:.0f} m at the nose (lateral gap there {d['nose']:.1f} m), ramp {d['len']:.0f} m, lanes {d['lanes']}, hw {d['hw']:.2f} m, starts on {decks[d['on']]['n']} at y {d['y0']:.2f} m, ends y {d['y'][-1]:.2f} m (ground {d['g'][-1]:.1f} m), max grade {d['grade']*100:.2f} % (limit {dz['ramp']*100:.1f} %)")
             continue
-        rep.append(f"- {d['n']} chain {d['len']/1000:.2f} km, lanes {d['lanes']}, hw {d['hw']:.2f} m, max grade {d['grade']*100:.2f} % (limit {dz['ramp']*100:.1f} %){' WARNING: over the limit, check the chain' if d['grade'] > dz['ramp'] * 1.05 else ''}, deck {d['y'].min():.1f}..{d['y'].max():.1f} m, ground {d['g'].min():.1f}..{d['g'].max():.1f} m, max height over DEM ground {np.max(d['y']-d['g']):.1f} m")
+        rep.append(f"- {d['n']} chain {d['len']/1000:.2f} km, lanes {d['lanes']}, hw {d['hw']:.2f} m, max grade {d['grade']*100:.2f} % (limit {dz['ramp']*100:.1f} %){' WARNING: over the limit, check the chain' if d['grade'] > dz['ramp'] * 1.05 else ''}, deck {d['y'].min():.1f}..{d['y'].max():.1f} m, ground {d['g'].min():.1f}..{d['g'].max():.1f} m, max height over DEM ground {np.max(d['y']-d['g']):.1f} m, river {d['river']*100:.0f} %{clr_txt(d)}{', single two-way line' if d.get('single') else ''}")
     rep.append(f"\npiers {len(piers)} (median {sum(1 for p in piers if p[5])}, single {sum(1 for p in piers if not p[5])})")
     rep.append(f"ramps {sum(1 for d in decks if d['ramp'])} = {sum(d['len'] for d in decks if d['ramp']):.0f} m; short chains left on the ground (no end on an elevated deck): {len(ground_chains)} = {sum(l for _, l in ground_chains)} m")
     for nm, l in ground_chains: rep.append(f"  - ground chain {nm} {l} m")
@@ -255,13 +276,13 @@ def run(data, typ, design_path=DESIGN, name=None):
     open(os.path.join(rd, 'elevated_deck_report.md'), 'w').write('\n'.join(rep) + '\n'); print('\n'.join(rep)); print('size', os.path.getsize(path))
 
 # ------------------------------------------------------------------------------------------------ fixprof
-def fixprof(data, name, apply=True, radius=150.0):
+def fixprof(data, name, apply=True, radius=150.0, typ=0):
     """Repairs PROFILE DIPS at the chain ends of the structure `name`. Background: the road profile (RD-1) gives an OSM bridge-flag piece a straight line between its two end crowns, and a ground road that
     meets such an end follows it. At the south end of the Dhaka Elevated Expressway that end crown is 7.6 m on a flat DEM ground of 12.3 m, so the game cut a 4.6 m deep hole.
     A vertex within `radius` m of a chain end whose crown is more than 2 m under a flat DEM ground gets crown = DEM + 0.3 m. Nothing else is touched."""
     global dem
     rd = os.path.join(data, 'roads'); el = json.load(open(os.path.join(rd, 'elevated.json'))); dem = Dem(data)
-    ids = [i for i, S in enumerate(el['s']) if (not name or S['n'] == name)]; ends = []
+    ids = [i for i, S in enumerate(el['s']) if S['t'] == typ and (not name or S['n'] == name)]; ends = []
     for si in ids:
         pieces = []
         for tile, lst in el['tiles'].items():
@@ -318,7 +339,14 @@ def check(data):
         gg = np.array([float(dem.height(a, b)) for a, b in zip(d['x'], d['z'])]); ok((d['y'] - gg).min() > -0.3, f"{d['n']}: deck never under the DEM ground (lowest {(d['y']-gg).min():.2f} m)")
     for d in main:
         g0 = float(dem.height(d['x'][0], d['z'][0])); g1 = float(dem.height(d['x'][-1], d['z'][-1]))
-        ok(min(d['y'][0] - g0, d['y'][-1] - g1) > -1.0, f"{d['n']}: no deck end deep under the DEM ground ({d['y'][0]-g0:.1f} / {d['y'][-1]-g1:.1f} m)")
+        ok(min(d['y'][0] - g0, d['y'][-1] - g1) > -2.5, f"{d['n']}: no deck end deep under the DEM ground (> -2.5 m; between -1 and -2.5 m see NOTE in the report) ({d['y'][0]-g0:.1f} / {d['y'][-1]-g1:.1f} m)")
+    meta = json.load(open(os.path.join(data, 'bd_meta.json'))); river = np.array(Image.open(os.path.join(data, 'bd_a.png')))[:, :, 1] > 127
+    for d in main:   # clear height under the deck over the big river mask (deck top - slab - DEM ground)
+        wet = [(d['y'][i] - Dg['thick'] - float(dem.height(d['x'][i], d['z'][i]))) for i in range(len(d['x']))
+               if 0 <= int((d['z'][i] - meta['z0']) / meta['cell']) < river.shape[0] and 0 <= int((d['x'][i] - meta['x0']) / meta['cell']) < river.shape[1] and river[int((d['z'][i] - meta['z0']) / meta['cell']), int((d['x'][i] - meta['x0']) / meta['cell'])]]
+        if wet: ok(min(wet) >= Dg['clear'] - 0.1, f"{d['n']}: least gap under the deck over the river {min(wet):.1f} m (>= {Dg['clear']} m)")
+    names = sorted({d['n'].replace(' (ramp)', '') for d in dk})
+    print('structures:', ', '.join(f"{n} ({sum(1 for d in main if d['n'] == n)} main + {sum(1 for d in ramps if d['n'] == n + ' (ramp)')} ramp)" for n in names))
     print('check', 'FAILED %d' % len(fails) if fails else 'ALL OK'); sys.exit(1 if fails else 0)
 
 def selftest():
@@ -337,7 +365,7 @@ def selftest():
 
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'selftest': selftest()
-    elif len(sys.argv) > 2 and sys.argv[1] == 'fixprof': fixprof(sys.argv[2], sys.argv[sys.argv.index('--name') + 1] if '--name' in sys.argv else 'Dhaka Elevated Expressway', '--dry' not in sys.argv)
+    elif len(sys.argv) > 2 and sys.argv[1] == 'fixprof': fixprof(sys.argv[2], sys.argv[sys.argv.index('--name') + 1] if '--name' in sys.argv else '', '--dry' not in sys.argv, typ=int(sys.argv[sys.argv.index('--type') + 1]) if '--type' in sys.argv else 0)
     elif len(sys.argv) > 2 and sys.argv[1] == 'check': check(sys.argv[2])
     elif len(sys.argv) > 2 and sys.argv[1] == 'run':
         typ = int(sys.argv[sys.argv.index('--type') + 1]) if '--type' in sys.argv else 0

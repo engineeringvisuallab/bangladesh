@@ -1,5 +1,5 @@
 # HANDOFF - SHIMABARI UNION (Bangladesh game) - READ THIS FIRST, it is self-contained
-Version v0.30 (2026-12-02). Je kono notun chat / AI ei file pore **SH-3 theke** kaj chalate parbe (SH-2a satellite + SH-2b package kora hoye geche, user er browser dekha baki). Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
+Version v0.31 (2026-12-02). Je kono notun chat / AI ei file pore kaj chalate parbe. **Age SH-1b (mosaic fix, `Shimabari_UP.pdf` lage), tarpor SH-3b.** SH-2a / 2b / 3a kora, user er browser dekha baki. Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
 
 ## 0. Ek line e
 User er bari **Shimabari Union** (Bogura, Rajshahi division) ke Bangladesh game e **realistic** kora. Prothome ei union, tarpor baki desh. Game = browser (Vite + three.js + Rapier), repo `bangladesh-open-world` (`game/`, `tools/`, `data/`, `docs/`). Shob ager Bangladesh kaj: `PROJECT_STEPS.md` (v0.27, section 5 status table, section 5b rules).
@@ -36,6 +36,9 @@ Poro text + photo caption: `docs/SHIMABARI_REF_BN.md` (12 photo `docs/ref/shimab
 - Atlas er lal line = page index grid (ignore). Cyan = union boundary.
 - Absolute georeference (Esri) ar road (OSM) er shathe milano **ekhono check kora hoyni** (SH-3).
 
+## 3b. KNOWN BUG (SH-3a)
+Satellite tile e ~8 m strip e shear / sawtooth ache (ghor, highway dhar tukro tukro). Karon anuman: `make_shimabari_sat.py page_image()` bbox x + transform ignore kore. Fix = PDF theke abar (SH-1b). Tile format same thakbe. Details: `CHANGES_SH3A_BN.md`.
+
 ## 4. Game code er jaygagulo (ami ja dekhechi; baki nije pore nao)
 - **Package (SH-2b)**: `game/src/world/UnionPackage.ts`. SH-3 / 4 / 5 `worldManager.unionPackage.register({cat, maxLod, build})` diye builder dibe; format `docs/SHIMABARI_PACKAGE_BN.md`; data script `tools/preprocess/make_shimabari_pkg.py` (`Package.put`, game metre input).
 - **Satellite (SH-2a)**: `game/src/world/SatelliteLayer.ts` (fade mask, tile cache, overlay material). `WorldManager.attachSatellite()` chunk build er shesh e chalay; overlay = extra mesh, same terrain geometry. Switch key 9 / `Config.shimabari`. Notun per-chunk jinish (package, SH-2b) ei vabe chunk group e boshao.
@@ -59,7 +62,9 @@ Poro text + photo caption: `docs/SHIMABARI_REF_BN.md` (12 photo `docs/ref/shimab
 | SH-1 satellite mosaic, 155 tile, union polygon (v0.27) | DONE (user OK) |
 | SH-2a satellite game e (v0.29, `world/SatelliteLayer.ts`, key 9, `Config.shimabari`, `CHANGES_SH2A_BN.md`) | DONE (typecheck + build OK, browser e dekha hoyni, user "OK" / screenshot ashbe) |
 | SH-2b package schema (v0.30, `world/UnionPackage.ts`, `docs/SHIMABARI_PACKAGE_BN.md`, `CHANGES_SH2B_BN.md`, `npm run test:pkg`) | DONE (typecheck + build + test OK, browser e dekha hoyni, kichu ankhe na) |
-| SH-3 roads + embankment | TODO <- next (user er SH-2b OK er por) |
+| SH-1b mosaic fix: strip shear / sawtooth (`CHANGES_SH3A_BN.md` Result 2). User `Shimabari_UP.pdf` upload korbe | TODO <- next |
+| SH-3a road vs satellite offset check (no code): ~3-5 m, shift lagbe na | DONE (user OK baki) |
+| SH-3b.. roads package data + embankment | TODO (SH-1b er por) |
 | SH-4 nodi / khal / pukur | TODO |
 | SH-5 ghor, gach, jomi | TODO |
 | SH-6 full stream + test | TODO |

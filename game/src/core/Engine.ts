@@ -8,6 +8,8 @@ import { DriverCamera } from '../camera/DriverCamera';
 import { FirstPersonCamera } from '../camera/FirstPersonCamera';
 import { Player } from '../characters';
 import { WeatherSystem } from '../weather';
+import { Explosions } from '../combat/Explosions';
+import { CombatEffects } from '../combat/CombatEffects';
 import { VehicleHUD } from '../ui/VehicleHUD';
 import { VehicleMenu } from '../ui/VehicleMenu';
 import { type Vehicle, VehicleManager, NightLamps, CabinState, SPECS } from '../vehicles';
@@ -87,6 +89,9 @@ export class Engine {
   private vehicles: VehicleManager;
   /** Speedboats on the sea and rivers (F to get in). The ships, helicopters, planes and trains of the old city game are NOT in this game yet. */
   private boats: BoatManager;
+  /** Blasts, crash sparks and vehicle fire / smoke (Step: fire). */
+  private effects!: CombatEffects;
+  private explosions!: Explosions;
   private vehicleMenu: VehicleMenu;
   private voice: VoiceManager;
   private hud: HUD;
@@ -239,6 +244,15 @@ export class Engine {
       () => !!this.vehicles.driver?.spec.amphibious, // N = flight mode while driving the Suprim
     );
     bootMark('vehicles');
+
+    // --- fire / blasts: a burst or burning vehicle gets flames, smoke, a bang and hurts what is near (people: later step) ---
+    this.effects = new CombatEffects(this.scene);
+    this.explosions = new Explosions({
+      scene: this.scene, origin: this.world.origin, terrain: T, people: null, vehicles: this.vehicles,
+      effects: this.effects, listener: (out) => out.copy(this.world.playerWorld),
+    });
+    this.vehicles.setFx(this.explosions);
+    bus.on('origin:shift', ({ dx, dz }) => this.effects.shift(dx, dz));
 
     this.voice = new VoiceManager(new Subtitles(container));
     this.weather = new WeatherSystem({
@@ -453,6 +467,8 @@ export class Engine {
 
     this.player.update(dt, alpha);
     this.vehicles.update(alpha, this.world.playerWorld, dt);
+    this.explosions.update(dt);
+    this.effects.update(dt);
     this.boats.update(dt, alpha, this.world.playerWorld);
     this.orbit.allowUnderwater = this.player.active && !this.player.inVehicle && this.player.swimming;
     this.cameraController.update(dt);
@@ -587,6 +603,7 @@ export class Engine {
   private setMuted(muted: boolean): void {
     if (this.voice.isMuted !== muted) this.voice.toggleMute();
     this.vehicles.setMuted(muted);
+    this.explosions?.setMuted(muted);
     this.boats?.setMuted(muted);
     this.weather?.setMuted(muted);
     this.hudSettings.set('muted', muted);
@@ -686,6 +703,8 @@ export class Engine {
     this.settingsMenu.dispose();
     this.vehicleMenu.dispose();
     this.boats.dispose();
+    this.explosions.dispose();
+    this.effects.dispose();
     this.vehicles.dispose();
     this.player.dispose();
     this.oxygenHud.dispose();

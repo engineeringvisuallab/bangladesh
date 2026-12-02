@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 /** Anything that can be hurt by a fire (people return in a later step; null until then). */
 export interface FireVictims {
-  onFoot: { dead: boolean; world: { x: number; z: number } }[];
+  onFoot: { dead: boolean; world: { x: number; y: number; z: number } }[];
   damage(p: FireVictims['onFoot'][number], amount: number, a: boolean, b: boolean): void;
 }
 import type { TerrainGenerator } from '../terrain';

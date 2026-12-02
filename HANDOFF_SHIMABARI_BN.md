@@ -1,5 +1,5 @@
 # HANDOFF - SHIMABARI UNION (Bangladesh game) - READ THIS FIRST, it is self-contained
-Version v0.32 (2026-12-02). Je kono notun chat / AI ei file pore kaj chalate parbe. **Age SH-1b (mosaic fix, `Shimabari_UP.pdf` lage), tarpor SH-3b.** SH-2a / 2b / 3a kora, user er browser dekha baki. Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
+Version v0.34 (2026-12-02). **Notun track: RD (road + river design, puro desh) - `docs/ROAD_RIVER_LOGIC_BN.md` pore nao; RD-1 + RD-1b DONE (highway 3-10 m, village 0.5-2 m = user er songkha).** Je kono notun chat / AI ei file pore kaj chalate parbe. **Age SH-1b (mosaic fix, `Shimabari_UP.pdf` lage), tarpor SH-3b.** SH-2a / 2b / 3a kora, user er browser dekha baki. Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
 
 ## 0. Ek line e
 User er bari **Shimabari Union** (Bogura, Rajshahi division) ke Bangladesh game e **realistic** kora. Prothome ei union, tarpor baki desh. Game = browser (Vite + three.js + Rapier), repo `bangladesh-open-world` (`game/`, `tools/`, `data/`, `docs/`). Shob ager Bangladesh kaj: `PROJECT_STEPS.md` (v0.27, section 5 status table, section 5b rules).
@@ -14,7 +14,7 @@ User er bari **Shimabari Union** (Bogura, Rajshahi division) ke Bangladesh game 
 
 ## 2. Realism rules (SHOB SH step e auto lagbe) - shar
 Poro text + photo caption: `docs/SHIMABARI_REF_BN.md` (12 photo `docs/ref/shimabari/ref_01..12.jpg`, shob Shimabari union er). Songkha gulo ANUMAN, `Config` e rakho, estimate e `"e": 1`.
-- **Road uchu**, step by step: highway (~+1.8 m) > union/upazila road (+1.0) > village road (+0.5) > footpath (+0.2) > jomi / pukur. Cross-section: road top -> shoulder -> dhal (1:2) -> drain / jomi.
+- **Road uchu**, step by step (RD-1b, user er kotha: Bangladesh er road onek uchu): highway **3-10 m** (typical 4.5) > regional 2-7 > upazila 1.2-4 > village road **0.5-2 m** > kacha > footpath > jomi / pukur. Purono +1.8 / +1.0 / +0.5 / +0.2 (SH-0) bhul / kom chilo; `game/public/data/road_design.json` ei shotti. Cross-section: road top -> shoulder -> dhal (1:2) -> drain / jomi.
 - **Railway uchu** (bandh ~+2.0 m, dhal 1:1.5).
 - **Nodi gobhir** (choto ~4 m, boro ~14 m, Shimabari nodi ~5-6 m), par uchu. Pukur 2-3 m gobhir.
 - **Ghor-bari**: gramer bari plinth = **road er level e**. **Highway er pashe bari / dokan highway er cheye aktu nichu** (0.5-1.5 m niche).
@@ -66,6 +66,11 @@ Satellite tile e ~8 m strip e shear / sawtooth ache (ghor, highway dhar tukro tu
 | SH-3a road vs satellite offset check (no code): ~3-5 m, shift lagbe na | DONE (user OK baki) |
 | SH-3b roads package data (237 piece, `make_shimabari_roads.py`) + embankment (`world/RoadBed.ts`, `Config.shimabari.bed`, `CHANGES_SH3B_BN.md`, `npm run test:bed`) | DONE (typecheck + build + test OK, browser e dekha hoyni, user "OK" / screenshot ashbe) |
 | SH-3c flyover N5, road width, drain | TODO (optional) |
+| RD-1 / RD-1b road profile solver, puro desh, real Bangladesh height (v0.33 / v0.34, `tools/preprocess/make_road_profiles.py`, `game/public/data/road_design.json`, `CHANGES_RD1_BN.md`, `... selftest game/public/data`) | DONE (python, 28/28 check, Shimabari + Chattogram hill; game ekhono pore na) |
+| RD-2 game e profile pora, `RoadBed.ts` puro desh e (fill + cut + overlap) | TODO <- next (RD track) |
+| RD-3 bridge / culvert / approach ramp, flyover list | TODO |
+| RD-4 / RD-5 nodi depth model (width, depth, pani surface, bank, confluence) | TODO (OSM waterway data lagbe) |
+| RD-6 rail + puro desh test | TODO |
 | SH-4 nodi / khal / pukur | TODO |
 | SH-5 ghor, gach, jomi | TODO |
 | SH-6 full stream + test | TODO |

@@ -19,6 +19,7 @@ import { BoatHUD } from '../ui/BoatHUD';
 import { VehicleModel } from '../vehicles/VehicleModel';
 import { PersonModel, ENGINEER_LOOK, PeopleManager } from '../people';
 import { TrainManager } from '../trains';
+import { BuildingYard } from '../buildings';
 import { InputManager } from '../input/InputManager';
 import { VoiceManager } from '../audio/VoiceManager';
 import { Environment } from '../environment';
@@ -100,6 +101,8 @@ export class Engine {
   private people: PeopleManager | null = null;
   /** Prototype train on the real rails with the Bangladesh horn (Step R5); null when off or there is no rail data. */
   private trains: TrainManager | null = null;
+  /** Prototype yard with every EVCity building model (Step B1); null when off. */
+  private yard: BuildingYard | null = null;
   private vehicleMenu: VehicleMenu;
   private voice: VoiceManager;
   private hud: HUD;
@@ -279,6 +282,16 @@ export class Engine {
           hasGround: (x, z) => this.world.terrainPhysics.hasColliderAt(x, z),
         });
       }
+    }
+
+    // --- prototype yard: every EVCity building model standing in a grid ---
+    if (Config.buildings.yard) {
+      const sy = T.makeSample();
+      const B = Config.buildings;
+      this.yard = new BuildingYard({
+        root: this.world.root, x0: B.x, z0: B.z, perRow: B.perRow, gap: B.gap,
+        groundAt: (x, z) => { T.sample(x, z, sy); return !Number.isNaN(sy.water) && sy.h < sy.water ? sy.water : sy.h; },
+      });
     }
 
     // --- prototype train on the real rails (only when the rail data is loaded) ---
@@ -508,6 +521,7 @@ export class Engine {
     this.traffic?.update(dt, this.world.playerWorld);
     this.people?.update(dt, this.world.playerWorld);
     this.trains?.update(dt, this.world.playerWorld);
+    this.yard?.update(Config.buildings.perFrame);
     this.explosions.update(dt);
     this.effects.update(dt);
     this.boats.update(dt, alpha, this.world.playerWorld);
@@ -747,6 +761,7 @@ export class Engine {
     this.boats.dispose();
     this.people?.dispose();
     this.trains?.dispose();
+    this.yard?.dispose();
     this.explosions.dispose();
     this.effects.dispose();
     this.vehicles.dispose();

@@ -20,6 +20,7 @@ import { BorderWall, getBdBorder } from './BorderWall';
 import { BridgePhysics } from '../roads/BridgePhysics';
 import { getBdRailLines } from '../rail/RailLines';
 import { getBdBusStops } from '../roads/BusStops';
+import { SatelliteLayer, type SatHandle } from './SatelliteLayer';
 
 /** Live numbers for the optional debug overlay (F3). */
 export interface WorldStats {
@@ -35,6 +36,9 @@ interface LoadedChunk {
   geos: THREE.BufferGeometry[];
   /** The instanced trees of the chunk (Step T3b), null when it has none: their instance buffers are freed with the chunk. */
   trees?: THREE.Group | null;
+  /** The terrain geometry of the chunk (shared with the satellite overlay) and the satellite overlay (Step SH-2a), null when the chunk has none. */
+  terrainGeo?: THREE.BufferGeometry;
+  sat?: SatHandle | null;
 }
 
 /**
@@ -98,6 +102,8 @@ export class WorldManager {
   private roadLabels: RoadLabels | null = null;
   private borderWall: BorderWall | null = null;
   private borderSc = this.terrain.makeSample();
+  /** Shimabari satellite ground (Step SH-2a); null without a browser or when Config.shimabari.satellite is off at start. */
+  readonly satellite: SatelliteLayer | null = null;
   private roadLinesOn = Config.roadLines.startOn;
   private builtTotal = 0;
   private disposedTotal = 0;
@@ -161,6 +167,16 @@ export class WorldManager {
       this.borderWall = new BorderWall(this.root, bdBorder, (x, z) => { this.terrain.sample(x, z, bs); return !Number.isNaN(bs.water) && bs.h < bs.water ? bs.water : bs.h; }, Config.borderWall);
     }
 
+    if (Config.shimabari.satellite && SatelliteLayer.available) {
+      const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+      const sat = new SatelliteLayer();
+      this.satellite = sat;
+      void sat.load(base);
+      sat.whenReady(() => { // chunks built before the index arrived get their picture now
+        for (const c of this.chunks.values()) this.attachSatellite(c);
+      });
+    }
+
     if (Config.vegetation.trees.enabled && GroundMaterial.available) { // needs a browser (canvas textures)
       this.treeAssets = new TreeAssets();
       this.treeBuilder = new TreeChunkBuilder(this.treeAssets);
@@ -178,10 +194,19 @@ export class WorldManager {
     return this.roadLinesOn;
   }
 
+  /** Key 9: show / hide the Shimabari satellite picture. Returns the new state, or null when it is not available. */
+  toggleSatellite(): boolean | null {
+    const s = this.satellite;
+    if (!s || !s.ready) return null;
+    s.setEnabled(!s.enabled);
+    return s.enabled;
+  }
+
   /** Call every frame, after the camera moved. */
   update(dt: number, time: number, camera: THREE.Object3D, clampCamera: boolean): void {
     this.origin.update(camera);
     this.ground?.setOrigin(this.origin.origin.x, this.origin.origin.z);
+    this.satellite?.setOrigin(this.origin.origin.x, this.origin.origin.z);
     this.origin.toWorld(camera.position, this.playerWorld);
 
     if (clampCamera) {
@@ -328,6 +353,8 @@ export class WorldManager {
 
   /** Frees the GPU buffers of a chunk (terrain / water / road geometry and the tree instance buffers). */
   private release(c: LoadedChunk): void {
+    c.sat?.dispose();
+    c.sat = null;
     for (const g of c.geos) g.dispose();
     if (c.trees && this.treeBuilder) this.treeBuilder.dispose(c.trees);
   }
@@ -495,9 +522,19 @@ export class WorldManager {
     }
 
     this.root.add(group);
-    this.chunks.set(key, { cx, cz, lod, group, geos, trees });
+    const rec: LoadedChunk = { cx, cz, lod, group, geos, trees, terrainGeo: geo, sat: null };
+    this.chunks.set(key, rec);
+    this.attachSatellite(rec);
     this.builtTotal++;
     this.bus.emit('chunk:loaded', { key, cx, cz, lod, vertsPerSide: n, heights, trees: treeData });
+  }
+
+  /** Shimabari satellite picture on top of the chunk's terrain (Step SH-2a): a no-op for chunks without a tile. */
+  private attachSatellite(c: LoadedChunk): void {
+    const sat = this.satellite;
+    if (!sat || !sat.ready || c.sat || !c.terrainGeo) return;
+    const key = chunkKey(c.cx, c.cz);
+    c.sat = sat.attach(c.terrainGeo, c.cx, c.cz, c.lod, c.group, () => this.chunks.get(key) === c);
   }
 
   /** Per-vertex ground colour: green fields, mud at the water's edge, sand on the beach, forest and rock on the hills, sea floor under the sea. */
@@ -554,6 +591,7 @@ export class WorldManager {
     this.treePhysics.dispose();
     this.roadLabels?.dispose();
     this.borderWall?.dispose();
+    this.satellite?.dispose();
     this.grass?.dispose();
     this.treeAssets?.dispose();
     this.grassSource?.dispose();

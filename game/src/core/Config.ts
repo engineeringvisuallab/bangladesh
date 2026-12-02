@@ -218,6 +218,13 @@ export const Config = {
   traffic: {
     energy: { startMin: 0.35, lowAt: 0.28, floor: 0.06, lowStartMin: 0.12, lowStartMax: 0.26, lowShare: 0.4, nearStationM: 900, fuelSeconds: 9, chargeSeconds: 14 },
   },
+  /**
+   * SHIMABARI UNION (Step SH-2a): satellite picture on the ground (public/data/shimabari/sat, 155 tiles of 500 m, 0.5 m / pixel).
+   * `satellite`: on at start (key 9 switches at run time). `fadeM`: the picture fades out over this many metres outside the union boundary.
+   * `brightness`: colour multiplier of the picture (1 = as in the photo, then lit by the sun like the rest of the ground).
+   * `detailNear`: within this distance (m) a fine grain is mixed into the soft photo. `keepUnused`: tiles kept in memory after no chunk uses them.
+   */
+  shimabari: { satellite: true, fadeM: 120, brightness: 1.0, detailNear: 60, keepUnused: 6 },
   lod: {
     /**
      * Distance (m, measured to the nearest edge of the chunk) up to which each LOD is used.

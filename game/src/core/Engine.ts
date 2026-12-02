@@ -422,6 +422,10 @@ export class Engine {
       const on = this.world.toggleRoadLines();
       this.toast.show(on === null ? 'No road data loaded.' : on ? 'Road centre lines ON (Primary red, Secondary yellow, other white). Labels show the road class: the shapefile has no road names or numbers.' : 'Road centre lines OFF', on ? 5200 : 2200);
     }
+    if (this.input.wasPressed('Digit9') && !this.vehicleMenu.isOpen && !this.gotoPanel.isOpen) { // Shimabari satellite picture on / off
+      const on = this.world.toggleSatellite();
+      this.toast.show(on === null ? 'Satellite picture is not available (or not loaded yet).' : on ? 'Shimabari satellite ground ON (only inside the Shimabari union, key 9)' : 'Shimabari satellite ground OFF', 2600);
+    }
     if (this.input.wasPressed('Digit0')) this.gotoPanel.toggle(); // touch menu button (a real 0 key is taken by the panel itself)
     if (this.input.wasPressed('Backslash')) {
       const order: TimeMode[] = ['cycle', 'night', 'day'];

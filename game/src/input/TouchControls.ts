@@ -627,6 +627,7 @@ export class TouchControls {
       ['🌗', 'Day / night', 'Backslash'],
       ['🖥', 'Graphics quality', 'Backquote'],
       ['📍', 'Road centre lines (3)', 'Digit3'],
+      ['🛰', 'Shimabari satellite (9)', 'Digit9'],
       ['⛶', 'Full screen', () => void this.toggleFullscreen()],
     ]);
     section('Camera and vehicles', [

@@ -24,7 +24,8 @@
     "test:stream": "tsx scripts/stream-test.ts",
     "test:dem": "tsx scripts/dem-test.ts",
     "test:rail": "tsx scripts/rail-test.ts",
-    "test:bus": "tsx scripts/busstop-test.ts"
+    "test:bus": "tsx scripts/busstop-test.ts",
+    "test:pkg": "tsx scripts/pkg-test.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

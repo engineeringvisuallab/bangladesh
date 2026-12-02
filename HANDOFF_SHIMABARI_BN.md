@@ -1,5 +1,5 @@
 # HANDOFF - SHIMABARI UNION (Bangladesh game) - READ THIS FIRST, it is self-contained
-Version v0.29 (2026-12-02). Je kono notun chat / AI ei file pore **SH-2b theke** kaj chalate parbe (SH-2a ager step, kora hoye geche, user er browser OK baki). Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
+Version v0.30 (2026-12-02). Je kono notun chat / AI ei file pore **SH-3 theke** kaj chalate parbe (SH-2a satellite + SH-2b package kora hoye geche, user er browser dekha baki). Kono kotha user ke abar jiggesh korte hobe na (niche "Open questions" chara).
 
 ## 0. Ek line e
 User er bari **Shimabari Union** (Bogura, Rajshahi division) ke Bangladesh game e **realistic** kora. Prothome ei union, tarpor baki desh. Game = browser (Vite + three.js + Rapier), repo `bangladesh-open-world` (`game/`, `tools/`, `data/`, `docs/`). Shob ager Bangladesh kaj: `PROJECT_STEPS.md` (v0.27, section 5 status table, section 5b rules).
@@ -37,6 +37,7 @@ Poro text + photo caption: `docs/SHIMABARI_REF_BN.md` (12 photo `docs/ref/shimab
 - Absolute georeference (Esri) ar road (OSM) er shathe milano **ekhono check kora hoyni** (SH-3).
 
 ## 4. Game code er jaygagulo (ami ja dekhechi; baki nije pore nao)
+- **Package (SH-2b)**: `game/src/world/UnionPackage.ts`. SH-3 / 4 / 5 `worldManager.unionPackage.register({cat, maxLod, build})` diye builder dibe; format `docs/SHIMABARI_PACKAGE_BN.md`; data script `tools/preprocess/make_shimabari_pkg.py` (`Package.put`, game metre input).
 - **Satellite (SH-2a)**: `game/src/world/SatelliteLayer.ts` (fade mask, tile cache, overlay material). `WorldManager.attachSatellite()` chunk build er shesh e chalay; overlay = extra mesh, same terrain geometry. Switch key 9 / `Config.shimabari`. Notun per-chunk jinish (package, SH-2b) ei vabe chunk group e boshao.
 - Chunk build: `game/src/world/WorldManager.ts` (~line 440-500: terrain mesh, road surface `rl.buildSurface`, event `chunk:loaded`). Ground material: `terrain/GroundMaterial.ts` + `GroundTextures.ts` (4 texture shader). Height: `terrain/BdTerrain.ts` `heightAt(x,z)` (DEM `BdDem.ts`, rivers carved), `Config.terrain.*`.
 - Roads: `roads/RoadLines.ts` (real road centre lines, flat surface, auto bridges), `roads/RoadNetwork.ts`, data `game/public/data/roads/r_<cx>_<cz>.json` (tile, `tools/preprocess/make_bd_road_tiles.py`), `bd_roads.json`. Rail: `rail/RailLines.ts`, `bd_railways.json`. Trees: `vegetation/TreePlacement.ts`. Water: `water/*`, `terrain/Lakes.ts`. HUD: `ui/CoordHud.ts` (user X Y Z dekhe), `ui/GotoPanel.ts` (key 0: union e jump, "Shimabari" union dropdown e ache).
@@ -57,8 +58,8 @@ Poro text + photo caption: `docs/SHIMABARI_REF_BN.md` (12 photo `docs/ref/shimab
 | SH-0 rules + 12 photo handoff (v0.26) | DONE |
 | SH-1 satellite mosaic, 155 tile, union polygon (v0.27) | DONE (user OK) |
 | SH-2a satellite game e (v0.29, `world/SatelliteLayer.ts`, key 9, `Config.shimabari`, `CHANGES_SH2A_BN.md`) | DONE (typecheck + build OK, browser e dekha hoyni, user "OK" / screenshot ashbe) |
-| SH-2b package schema | TODO <- next (user er SH-2a OK er por) |
-| SH-3 roads + embankment | TODO |
+| SH-2b package schema (v0.30, `world/UnionPackage.ts`, `docs/SHIMABARI_PACKAGE_BN.md`, `CHANGES_SH2B_BN.md`, `npm run test:pkg`) | DONE (typecheck + build + test OK, browser e dekha hoyni, kichu ankhe na) |
+| SH-3 roads + embankment | TODO <- next (user er SH-2b OK er por) |
 | SH-4 nodi / khal / pukur | TODO |
 | SH-5 ghor, gach, jomi | TODO |
 | SH-6 full stream + test | TODO |

@@ -21,6 +21,7 @@ import { BridgePhysics } from '../roads/BridgePhysics';
 import { getBdRailLines } from '../rail/RailLines';
 import { getBdBusStops } from '../roads/BusStops';
 import { SatelliteLayer, type SatHandle } from './SatelliteLayer';
+import { UnionPackage, type PkgHandle } from './UnionPackage';
 
 /** Live numbers for the optional debug overlay (F3). */
 export interface WorldStats {
@@ -39,6 +40,8 @@ interface LoadedChunk {
   /** The terrain geometry of the chunk (shared with the satellite overlay) and the satellite overlay (Step SH-2a), null when the chunk has none. */
   terrainGeo?: THREE.BufferGeometry;
   sat?: SatHandle | null;
+  /** Union package content of the chunk (Step SH-2b), null when the chunk has no package file. */
+  pkg?: PkgHandle | null;
 }
 
 /**
@@ -104,6 +107,8 @@ export class WorldManager {
   private borderSc = this.terrain.makeSample();
   /** Shimabari satellite ground (Step SH-2a); null without a browser or when Config.shimabari.satellite is off at start. */
   readonly satellite: SatelliteLayer | null = null;
+  /** Shimabari union package (Step SH-2b): roads / water / houses / trees / fields per chunk; builders register here (SH-3..SH-5). */
+  readonly unionPackage: UnionPackage | null = null;
   private roadLinesOn = Config.roadLines.startOn;
   private builtTotal = 0;
   private disposedTotal = 0;
@@ -175,6 +180,14 @@ export class WorldManager {
       sat.whenReady(() => { // chunks built before the index arrived get their picture now
         for (const c of this.chunks.values()) this.attachSatellite(c);
       });
+    }
+
+    if (Config.shimabari.package && UnionPackage.available) {
+      const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+      const pkg = new UnionPackage();
+      this.unionPackage = pkg;
+      void pkg.load(base);
+      pkg.whenReady(() => { for (const c of this.chunks.values()) this.attachPackage(c); }); // chunks built before the manifest arrived
     }
 
     if (Config.vegetation.trees.enabled && GroundMaterial.available) { // needs a browser (canvas textures)
@@ -355,6 +368,8 @@ export class WorldManager {
   private release(c: LoadedChunk): void {
     c.sat?.dispose();
     c.sat = null;
+    c.pkg?.dispose();
+    c.pkg = null;
     for (const g of c.geos) g.dispose();
     if (c.trees && this.treeBuilder) this.treeBuilder.dispose(c.trees);
   }
@@ -525,6 +540,7 @@ export class WorldManager {
     const rec: LoadedChunk = { cx, cz, lod, group, geos, trees, terrainGeo: geo, sat: null };
     this.chunks.set(key, rec);
     this.attachSatellite(rec);
+    this.attachPackage(rec);
     this.builtTotal++;
     this.bus.emit('chunk:loaded', { key, cx, cz, lod, vertsPerSide: n, heights, trees: treeData });
   }
@@ -535,6 +551,14 @@ export class WorldManager {
     if (!sat || !sat.ready || c.sat || !c.terrainGeo) return;
     const key = chunkKey(c.cx, c.cz);
     c.sat = sat.attach(c.terrainGeo, c.cx, c.cz, c.lod, c.group, () => this.chunks.get(key) === c);
+  }
+
+  /** Union package content (Step SH-2b) of the chunk: streamed in when the chunk file arrives; a no-op for chunks without a file. */
+  private attachPackage(c: LoadedChunk): void {
+    const pkg = this.unionPackage;
+    if (!pkg || !pkg.ready || c.pkg) return;
+    const key = chunkKey(c.cx, c.cz);
+    c.pkg = pkg.attach(c.cx, c.cz, c.lod, c.group, () => this.chunks.get(key) === c);
   }
 
   /** Per-vertex ground colour: green fields, mud at the water's edge, sand on the beach, forest and rock on the hills, sea floor under the sea. */
@@ -592,6 +616,7 @@ export class WorldManager {
     this.roadLabels?.dispose();
     this.borderWall?.dispose();
     this.satellite?.dispose();
+    this.unionPackage?.dispose();
     this.grass?.dispose();
     this.treeAssets?.dispose();
     this.grassSource?.dispose();

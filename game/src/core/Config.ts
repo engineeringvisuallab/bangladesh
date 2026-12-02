@@ -224,7 +224,7 @@ export const Config = {
    * `brightness`: colour multiplier of the picture (1 = as in the photo, then lit by the sun like the rest of the ground).
    * `detailNear`: within this distance (m) a fine grain is mixed into the soft photo. `keepUnused`: tiles kept in memory after no chunk uses them.
    */
-  shimabari: { satellite: true, fadeM: 120, brightness: 1.0, detailNear: 60, keepUnused: 6 },
+  shimabari: { satellite: true, fadeM: 120, brightness: 1.0, detailNear: 60, keepUnused: 6, /** Union package (SH-2b): chunk files public/data/shimabari/pkg, streamed with the chunks. */ package: true },
   lod: {
     /**
      * Distance (m, measured to the nearest edge of the chunk) up to which each LOD is used.

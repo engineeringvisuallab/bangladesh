@@ -1,5 +1,6 @@
 import { BdMap, type BdMeta } from './BdMap';
 import { BdDem, decodeDem } from './BdDem';
+import { loadLocalWater } from './LocalWater';
 import { Config } from '../core/Config';
 import type { RailFile } from '../rail/RailLines';
 import type { BusStopFile } from '../roads/BusStops';
@@ -33,6 +34,8 @@ export async function loadBdMap(): Promise<BdMap> {
   if (meta.dem && Config.terrain.dem.enabled) {
     try { map.dem = await loadBdDem(dir, meta); } catch (e) { console.warn('Real elevation (bd_dem.bin) not loaded, the approximate terrain is used:', e); }
   }
+  const dem = map.dem;
+  map.localWater = await loadLocalWater(dir, (x, z) => (dem ? Math.max(dem.height(x, z), Config.terrain.dem.minH) : 3)); // lakes of the satellite patches (null = none)
   return map;
 }
 

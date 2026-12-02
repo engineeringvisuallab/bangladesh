@@ -5,6 +5,7 @@
  * Cell = 250 m, north-up. Game coordinates: x east, z south, (0, 0) = Khulna. All lookups are bilinear.
  */
 import type { BdDem, DemMeta } from './BdDem';
+import type { LocalWater } from './LocalWater';
 
 export interface BdMeta {
   /** Real elevation raster (step DEM): file name, grid and encoding. Absent = no DEM (old approximate terrain). */
@@ -22,6 +23,8 @@ type Px = Uint8Array | Uint8ClampedArray;
 export class BdMap {
   /** Real elevation (Copernicus GLO-90), set by the loader; null = not loaded (the old approximate plain + hills are used). */
   dem: BdDem | null = null;
+  /** Lakes / ponds read from satellite patches (public/data/patches), carved + filled by BdTerrain; null = none. */
+  localWater: LocalWater | null = null;
 
   /** `a`, `b` = RGBA pixels (4 bytes per pixel) of bd_a.png / bd_b.png. */
   constructor(readonly meta: BdMeta, private a: Px, private b: Px) {}

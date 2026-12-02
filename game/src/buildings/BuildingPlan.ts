@@ -28,6 +28,8 @@ export interface PlanCtx {
   zone: (x: number, z: number) => number;
   /** Residential (abasik) share 0..1 at a point (land use raster); absent = old behaviour. */
   share?: (x: number, z: number) => number;
+  /** Satellite-read patch cell at a point (class, roof share, storeys); false outside every patch. */
+  patch?: (x: number, z: number, out: { c: number; d: number; h: number }) => boolean;
   /** True inside a reserved civic circle (general rows keep out). */
   civicAt: (x: number, z: number) => boolean;
 }
@@ -77,6 +79,14 @@ const VILLAGE_HOUSING: Theme[] = [
   { w: 2, t: [['house-semi-pucca', 34], ['house-brick-2', 30], ['house-tin', 22], ['house-brick-3', 6], ['mosque', 1.2]] },
   { w: 2, t: [['mud-hut', 36], ['bamboo-hut', 28], ['house-tin', 26], ['house-semi-pucca', 8]] },
 ];
+/** Building tables by storey class inside a patch (dense, plot to plot housing). */
+const PATCH_LOW: Table = [['house-brick-2', 26], ['house-brick-3', 34], ['row-house', 22], ['villa', 10], ['apartment-mid', 6], ['mosque', 1]];
+const PATCH_MID: Table = [['apartment-mid', 70], ['house-brick-3', 14], ['apartment-high', 8], ['row-house', 4], ['mosque', 1], ['pharmacy', 1], ['primary-school', 0.5]];
+const PATCH_HIGH: Table = [['apartment-high', 62], ['apartment-mid', 24], ['tower-residential', 10], ['pharmacy', 1.2], ['clinic', 0.8]];
+const PATCH_TOWER: Table = [['tower-residential', 38], ['apartment-high', 56], ['apartment-mid', 4], ['hotel-3star', 1]];
+const patchTable = (h: number): Table => (h <= 3 ? PATCH_LOW : h <= 6 ? PATCH_MID : h <= 8 ? PATCH_HIGH : PATCH_TOWER);
+const tmpP = { c: 0, d: 0, h: 0 };
+
 const MAIN_HW = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
 const HOUSING_HW = new Set(['residential', 'living_street', 'service']);
 /** Housing share from which a non-main road counts as a housing street (a `residential` road always does). */
@@ -193,15 +203,21 @@ export function planLine(L: GLine, ctx: PlanCtx): Map<number, Item[]> {
     let s = rng() * 6;
     while (s < len - 2) {
       pointAtS(L, c, s, p);
-      const w = ctx.zone(p.x, p.z) + (rng() - 0.5) * 0.1;
+      const inPatch = ctx.patch ? ctx.patch(p.x, p.z, tmpP) : false;
+      if (inPatch && (tmpP.c === 2 || tmpP.c === 3)) { s += 10; continue; }                 // lake, park, trees: no houses
+      const dense = inPatch && tmpP.c === 1 && tmpP.d >= 3;                                  // read from the satellite view: houses plot to plot
+      const w = dense ? 0.9 : ctx.zone(p.x, p.z) + (rng() - 0.5) * 0.1;
       const kind = kindOf(w);
       if (row === 1 && kind < 2) { s += 30; continue; }
-      if (rng() < (kind === 2 ? 0.04 : kind === 1 ? 0.2 : 0.38)) { s += kind === 2 ? 8 + rng() * 14 : kind === 1 ? 12 + rng() * 22 : 16 + rng() * 48; continue; }
+      if (rng() < (dense ? 0.03 : kind === 2 ? 0.04 : kind === 1 ? 0.2 : 0.38)) { s += dense ? 6 + rng() * 6 : kind === 2 ? 8 + rng() * 14 : kind === 1 ? 12 + rng() * 22 : 16 + rng() * 48; continue; }
       const primary = L.c === 0;
       const main = primary || (L.hn !== undefined && MAIN_HW.has(L.hn));
       const housing = !main && ctx.share !== undefined && ((L.hn !== undefined && HOUSING_HW.has(L.hn)) || ctx.share(p.x, p.z) >= HOUSING_SHARE);
       let id: string;
-      if (housing) {
+      if (dense && !main) {
+        const hh = Math.max(2, Math.min(10, tmpP.h + (rng() < 0.3 ? (rng() < 0.5 ? -1 : 1) : 0)));
+        id = pick(patchTable(hh), rng);
+      } else if (housing) {
         const blk = Math.floor(s / BLOCK_LEN);
         id = pick(themeFor(kind === 2 ? CITY_HOUSING : kind === 1 ? TOWN_HOUSING : VILLAGE_HOUSING, L, side, blk), rng);
       } else id = pick(kind === 2 ? CITY : kind === 1 ? TOWN : VILLAGE, rng, primary ? (kind === 2 ? CITY_PRIMARY : kind === 0 ? VILLAGE_PRIMARY : undefined) : undefined);
@@ -213,14 +229,14 @@ export function planLine(L: GLine, ctx: PlanCtx): Map<number, Item[]> {
       if (sc > len) break;
       pointAtS(L, c, sc, q);
       const nx = side * q.tz, nz = -side * q.tx;
-      const setback = L.halfWidth + 2.2 + (kind === 0 ? rng() * 7 : kind === 1 ? rng() * 2.5 : rng() * 0.6);
-      const off = setback + (row === 1 ? 34 : 0) + D / 2;
+      const setback = L.halfWidth + (dense ? 1.6 + rng() * 0.9 : 2.2 + (kind === 0 ? rng() * 7 : kind === 1 ? rng() * 2.5 : rng() * 0.6));
+      const off = setback + (row === 1 ? (dense ? 26 : 34) : 0) + D / 2;
       const it: Item = { id, x: q.x + nx * off, z: q.z + nz * off, yaw: Math.atan2(-nx, -nz), scale, w: W, d: D, y: 0, fh: 0, civic: false };
       if (!ctx.civicAt(it.x, it.z) && fits(it, ctx, kind === 0 ? 3 : 2.2, kind === 0 ? 0.35 : 0.15)) {
         const k = cellKey(cellOf(it.x), cellOf(it.z));
         const a = out.get(k);
         if (a) a.push(it); else out.set(k, [it]);
-        s += W + (kind === 2 ? 0.8 + rng() * 2.5 : kind === 1 ? 2 + rng() * 6 : 6 + rng() * 30);
+        s += W + (dense ? 1.2 + rng() * 1.8 : kind === 2 ? 0.8 + rng() * 2.5 : kind === 1 ? 2 + rng() * 6 : 6 + rng() * 30);
       } else s += 6 + rng() * 8;
     }
   }

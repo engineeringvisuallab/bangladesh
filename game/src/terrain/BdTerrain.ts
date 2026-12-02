@@ -27,6 +27,10 @@ const sm = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** Satellite-patch lakes: depth below the water level at the middle, and how far the bank edge sits above it (m). */
+const LAKE_DEPTH = 3, LAKE_BANK = 0.4;
+const tmpLW = { f: 0, level: 0 };
+
 export class BdTerrain implements ElevationSource {
   private noise = new Noise2D(Config.world.seed);
   private scratch: TerrainSample = { h: 0, water: NaN, fx: 0, fz: 0 };
@@ -166,6 +170,13 @@ export class BdTerrain implements ElevationSource {
       const k = sm(0.08, 0.6, r);
       if (bed < h) h += (bed - h) * k;
       if (r > 0.1 && h < lvl) { water = lvl; out.fz = T.riverFlow; }
+    }
+    // lakes / ponds of the satellite patches (LocalWater): carved like a river, one flat water level per water body
+    const lw = m.localWater;
+    if (lw && t > 0.5 && lw.sample(x, z, tmpLW)) {
+      const bed = tmpLW.level - LAKE_BANK - LAKE_DEPTH * sm(0.35, 1, tmpLW.f), k = sm(0.08, 0.6, tmpLW.f);
+      if (bed < h) h += (bed - h) * k;
+      if (tmpLW.f > 0.15 && h < tmpLW.level) { water = tmpLW.level; out.fx = 0; out.fz = 0; }
     }
     if (Number.isNaN(water) && h < T.seaLevel) water = T.seaLevel;
     // flat road: the ground is levelled to the plain height + lift, blending down over the shoulder (never in water)

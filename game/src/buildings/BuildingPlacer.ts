@@ -6,6 +6,7 @@ import { GRAPH_CELL, type RoadGraph } from '../traffic/RoadGraph';
 import { BuildingInstancer, type Placed } from './BuildingInstancer';
 import { CityZone } from './CityZone';
 import type { LandUse } from './LandUse';
+import type { PatchLayer } from './PatchLayer';
 import { cellKey, cellOf, CIVIC_RADIUS, hash3, planCivic, planLine, type Item, type PlanCtx } from './BuildingPlan';
 
 export interface PlacerDeps {
@@ -52,6 +53,7 @@ export class BuildingPlacer {
   private civicCircles = new Map<number, { x: number; z: number; r: number }[]>();
   private zone: CityZone | null | undefined = undefined; // undefined = still loading
   private landUse: LandUse | null = null;
+  private patches: PatchLayer | null = null;
   private sitesDone = false;
   private waited = 0;
   private lastX = 1e12; private lastZ = 1e12;
@@ -68,6 +70,7 @@ export class BuildingPlacer {
       ground: (x, z, out) => { d.terrain.sample(x, z, this.s); out.h = this.s.h; out.wet = !Number.isNaN(this.s.water) && this.s.h < this.s.water + 0.2; },
       zone: (x, z) => (this.zone ? this.zone.weight(x, z) : 0.1),
       share: (x, z) => (this.landUse ? this.landUse.share(x, z) : 0.6),
+      patch: (x, z, out) => (this.patches ? this.patches.sample(x, z, out) : false),
       civicAt: (x, z) => this.inCivic(x, z),
     };
   }
@@ -77,6 +80,8 @@ export class BuildingPlacer {
   setCityZone(z: CityZone | null): void { this.zone = z; }
   /** Called when the land-use image has loaded (null = missing: every cell counts as mixed). Call before setCityZone so the first plan already knows it. */
   setLandUse(l: LandUse | null): void { this.landUse = l; }
+  /** Called when the satellite-read patches have loaded (null = none). Before setCityZone, like setLandUse. */
+  setPatches(p: PatchLayer | null): void { this.patches = p; }
 
   private inCivic(x: number, z: number): boolean {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const c of this.civicCircles.get(cellKey(cellOf(x) + i, cellOf(z) + j)) ?? []) {

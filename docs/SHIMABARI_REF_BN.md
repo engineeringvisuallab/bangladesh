@@ -66,4 +66,4 @@ Dhan jomi shobcheye nichu level e; gach: road er dui dhare lombha gach (rain tre
 | ref_12 | Gramer pakka shoru road, baam e pukur (nichu), daan e brick + tin bari, aam gach | road bandh er upor, bari road er level e, pukur nichu |
 
 ## 5. Status
-SH-0 (ei rules + photo handoff e rakha) = DONE. SH-1 theke shuru hobe user er "OK" er por (PROJECT_STEPS.md status table dekho).
+SH-0 (ei rules + photo handoff e rakha) = DONE. SH-1 (satellite mosaic + chunk tile + union polygon, `CHANGES_SH1_BN.md`) = DONE. SH-2 theke user er "OK" er por (PROJECT_STEPS.md status table dekho).

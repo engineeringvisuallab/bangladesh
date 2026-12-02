@@ -2,7 +2,8 @@
 """W1 road width engine (highways first). Reads public/data/roads/r_*.json (OSM road tiles) + public/data/road_width.json (width database)
 and writes public/data/roads/width_hw.json: one record per motorway / trunk / primary LINE (index = position in the tile file).
 
-Record: [lineIdx, lanes, carriagewayU, shoulderU, flags]   (U = 0.1 m; flags: 1 divided, 2 lanes from data, 4 clamped by the gap to the other carriageway, 8 lane tag > 4 = uncertain)
+Record: [lineIdx, lanes, carriagewayU, shoulderU, flags, gapU]   (U = 0.1 m; flags: 1 divided, 2 lanes from data, 4 clamped by the gap to the other carriageway, 8 lane tag > 4 = uncertain,
+        16 / 32 the other carriageway is on the left / right of this line (M07 median); gapU = line-to-line distance of the two carriageways)
 
 How it decides (see road_width.json `note`):
   * DIVIDED: OSM draws a divided highway as two lines (one per carriageway). A line is 'divided' when at least minMatchFrac of its length runs parallel
@@ -68,9 +69,9 @@ def detect_divided(recs, dv):
     dv_ = S[:, 2:4] - S[:, :2]; ln = np.hypot(dv_[:, 0], dv_[:, 1]) + 1e-9; dirv = dv_ / ln[:, None]
     cell = 100.0; grid = collections.defaultdict(list)
     for i in range(len(S)): grid[(int(mid[i, 0] // cell), int(mid[i, 1] // cell))].append(i)
-    matched = np.zeros(len(S), bool); gaps = np.full(len(S), np.nan)
+    matched = np.zeros(len(S), bool); gaps = np.full(len(S), np.nan); sgn = np.zeros(len(S))
     for i in range(len(S)):
-        cx, cz = int(mid[i, 0] // cell), int(mid[i, 1] // cell); best = None
+        cx, cz = int(mid[i, 0] // cell), int(mid[i, 1] // cell); best = None; bsg = 0.0
         for a in (-1, 0, 1):
             for b in (-1, 0, 1):
                 for j in grid.get((cx + a, cz + b), ()):
@@ -80,15 +81,18 @@ def detect_divided(recs, dv):
                     perp = abs(-dx * dirv[j, 1] + dz * dirv[j, 0])
                     if perp < dv['minGap'] or perp > dv['maxGap']: continue
                     if abs(dirv[i, 0] * dirv[j, 0] + dirv[i, 1] * dirv[j, 1]) < dv['minParallel']: continue
-                    if best is None or perp < best: best = perp
-        if best is not None: matched[i] = True; gaps[i] = best
-    out = {}
+                    if best is None or perp < best:
+                        best = perp; bsg = 1.0 if (-dx * -dirv[i, 1] + -dz * dirv[i, 0]) > 0 else -1.0  # + = the other carriageway is on the LEFT of this line (left normal = (-dz, dx), as in the game)
+        if best is not None: matched[i] = True; gaps[i] = best; sgn[i] = bsg
+    out = {}; sides = {}
     for li in range(len(recs)):
         m = li_of == li
         tot = ln[m].sum(); mt = ln[m & matched].sum()
         if tot >= dv['minLine'] and tot > 0 and mt / tot >= dv['minMatchFrac']:
             out[li] = float(np.median(gaps[m & matched]))
-    return out
+            v = float((ln[m & matched] * sgn[m & matched]).sum())
+            sides[li] = 1 if v > 0 else (-1 if v < 0 else 0)
+    return out, sides
 
 def smooth_chains(recs, div, maxFill=100.0, pct=50):
     """W1b: one gap (so one shoulder / carriageway) along a whole carriageway, no jumps between neighbouring OSM lines.
@@ -128,14 +132,16 @@ def smooth_chains(recs, div, maxFill=100.0, pct=50):
 
 def run(data):
     db = load_db(data); recs = read_lines(data, db['types'])
-    div = detect_divided(recs, db['divided'])
+    div, sides = detect_divided(recs, db['divided'])
     n0 = len(div); div = smooth_chains(recs, div); print('divided lines %d -> %d after chain smoothing' % (n0, len(div)))
     tiles = collections.defaultdict(list); U = db['unit']
     stat = collections.Counter(); km = collections.defaultdict(float); lanes_km = collections.defaultdict(float)
     for li, (key, k, hw, lt, P) in enumerate(recs):
         divided = li in div
         lanes, cw, sh, flags = decide(db, hw, lt, divided, div.get(li))
-        tiles[key].append([k, lanes, int(round(cw / U)), int(math.floor(sh / U + 1e-9)), flags])
+        side = sides.get(li, 0) if divided else 0
+        flags |= db['flags']['partnerLeft'] if side > 0 else (db['flags']['partnerRight'] if side < 0 else 0)
+        tiles[key].append([k, lanes, int(round(cw / U)), int(math.floor(sh / U + 1e-9)), flags, int(round(div[li] / U)) if divided else 0])
         L = float(np.hypot(*(P[1:] - P[:-1]).T).sum()) / 1000
         km[(hw, 'divided' if divided else 'single')] += L
         lanes_km[(hw, lanes, 'osm' if flags & db['flags']['osmLanes'] else 'default')] += L
@@ -170,8 +176,9 @@ def selftest():
     # detection: two parallel 300 m lines 10 m apart + one lone line + a line crossing
     recs = [('0_0', 0, 'trunk', 0, np.array([[0, 0], [300, 0]], float)), ('0_0', 1, 'trunk', 0, np.array([[0, 10], [300, 10]], float)),
             ('0_0', 2, 'trunk', 0, np.array([[0, 500], [300, 500]], float)), ('0_0', 3, 'primary', 0, np.array([[150, -200], [150, 200]], float))]
-    d = detect_divided(recs, db['divided'])
+    d, sd = detect_divided(recs, db['divided'])
     chk('pair detected', 0 in d and 1 in d and abs(d[0] - 10) < 1e-6)
+    chk('partner sides: line at z=0 has the other on the left (+z), line at z=10 on the right', sd[0] == 1 and sd[1] == -1)
     chk('lone line single', 2 not in d)
     chk('crossing line not divided', 3 not in d)
     # chain smoothing: three connected pieces of one carriageway (gaps 10, 14, 10) + a 40 m undetected piece in between

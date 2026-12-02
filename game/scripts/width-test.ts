@@ -26,20 +26,23 @@ const near = (a: number, b: number, e = 0.06): boolean => Math.abs(a - b) <= e;
 const index: RoadTileIndex = { tile: 5000, classes: ['Primary Route', 'Secondary Route', 'Other road', 'Trail'], tiles: ['0_0'], highway: ['trunk', 'residential'] };
 const file: RoadLineFile = { classes: index.classes, lines: [
   { c: 0, m: 0, h: 0, l: 2, p: [100, 1000, 300, 0] },
-  { c: 0, m: 0, h: 0, l: 2, p: [100, 1010, 300, 0] },
+  { c: 0, m: 0, h: 0, l: 2, p: [400, 1010, -300, 0] }, // opposite direction, like the two carriageways of a real divided highway
   { c: 0, m: 0, h: 0, l: 0, p: [100, 2000, 300, 0] },
   { c: 2, m: 0, h: 1, l: 0, p: [100, 3000, 300, 0] },
+  { c: 0, m: 0, h: 0, l: 2, p: [100, 4000, 300, 0] },
+  { c: 0, m: 0, h: 0, l: 2, p: [400, 4016, -300, 0] },
 ] };
-const widths: WidthSource = { u: 0.1, tiles: { '0_0': [[0, 2, 73, 10, 7], [1, 2, 73, 10, 7], [2, 2, 73, 15, 0]] } };
+const widths: WidthSource = { u: 0.1, tiles: { '0_0': [[0, 2, 73, 10, 7 | 16, 100], [1, 2, 73, 10, 7 | 16, 100], [2, 2, 73, 15, 0, 0], [4, 2, 73, 15, 3 | 16, 160], [5, 2, 73, 15, 3 | 16, 160]] } };
 const src: RoadTileSource = { index, widths, load: async () => file };
 const rl = new RoadLines(null, Config.roadLines, src);
 {
-  rl.ensure(0, 0, 400, 3100);
+  rl.ensure(0, 0, 400, 4100);
   await new Promise((r) => setTimeout(r, 30));
-  ok(rl.ensure(0, 0, 400, 3100), 'tile loaded');
+  ok(rl.ensure(0, 0, 400, 4100), 'tile loaded');
   const a = rl.widthInfoAt(200, 1000), b = rl.widthInfoAt(200, 1010), c = rl.widthInfoAt(200, 2000), v = rl.widthInfoAt(200, 3000);
   ok(!!a && a.divided && near(a.cw, 7.3) && near(a.sh, 1.0), 'divided carriageway record found');
   ok(!!b && b.divided, 'second carriageway record found');
+  ok(!!a && near(a.gap, 10) && a.partner === 1, 'M07: gap 10 m and the other carriageway on the + side');
   ok(!!c && !c.divided && near(c.hw, 5.15), 'single two-way record found');
   ok(v === null, 'village road has no width record (class half width stays)');
   ok(rl.widthInfoAt(200, 1500) === null, 'nothing 500 m away');
@@ -64,6 +67,17 @@ const rl = new RoadLines(null, Config.roadLines, src);
   // markings: divided = no centre line (yellow) at the line itself; single = yellow centre line
   const yel = Config.roadLines.surface.lineCentre; const yellowAt = (z0: number): boolean => { for (let i = 0; i < col.length; i += 3) if (col[i] === Math.fround(yel[0]) && col[i + 1] === Math.fround(yel[1]) && Math.abs(pos[i + 2] - z0) < 0.3) return true; return false; };
   ok(!yellowAt(1000) && !yellowAt(1010), 'divided road: no yellow centre line');
+  // M07 median: gap 10, formation half width 4.65 => free 0.7 m => barrier only (no kerb); gap 16 => free 6.7 m => kerbs + barrier
+  const M = Config.roadLines.surface.median, topY = 3 + Config.roadLines.surface.lift;
+  const tallAt = (zc: number, h: number): { n: number; minZ: number; maxZ: number } => { let n = 0, mn = 1e9, mx = -1e9; for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i + 2] - zc) < 3 && Math.abs(pos[i + 1] - (topY + h)) < 0.01) { n++; mn = Math.min(mn, pos[i + 2]); mx = Math.max(mx, pos[i + 2]); } return { n, minZ: mn, maxZ: mx }; };
+  const bar1 = tallAt(1005, M.barrierH);
+  ok(bar1.n > 0 && near(bar1.minZ, 1005 - M.barrierW / 2, 0.02) && near(bar1.maxZ, 1005 + M.barrierW / 2, 0.02), `narrow median: one concrete barrier ${M.barrierW} m wide in the middle, both halves meet (${bar1.minZ.toFixed(2)}..${bar1.maxZ.toFixed(2)})`);
+  ok(tallAt(1005, M.kerbH).n === 0, 'narrow median: no kerb');
+  const bar2 = tallAt(4008, M.barrierH), kerb = tallAt(4008, M.kerbH);
+  ok(bar2.n > 0 && near(bar2.minZ, 4008 - M.barrierW / 2, 0.02) && near(bar2.maxZ, 4008 + M.barrierW / 2, 0.02), 'wide median: barrier in the middle');
+  ok(kerb.n > 0, 'wide median: kerbs along both carriageway edges');
+  let upNormals = 0, sideNormals = 0; const nr = g.attributes.normal.array as Float32Array; for (let i = 0; i < nr.length; i += 3) { if (nr[i + 1] === 1) upNormals++; else if (Math.abs(nr[i + 1]) < 1e-6) sideNormals++; }
+  ok(upNormals > 0 && sideNormals > 0 && nr.length === pos.length, 'normals: up for the flat parts, sideways for barrier / kerb faces');
   ok(yellowAt(2000), 'two-way road: yellow centre line');
 }
 
@@ -76,7 +90,7 @@ if (existsSync(wf)) {
     n++; const w = decodeWidth(r, W.u); maxHw = Math.max(maxHw, w.hw); if (w.divided) div++;
     if (!(w.cw > 0 && w.sh >= 0 && w.lanes >= 1) || Math.abs(w.cw - w.lanes * 3.65) > 0.5 && !(w.flags & 4)) bad++;
   }
-  ok(n > 1000 && bad === 0, `real records: ${n} lines, ${div} divided, all sane (${bad} bad)`);
+  ok(n > 1000 && bad === 0, `real records (gap + side): ${n} lines, ${div} divided, all sane (${bad} bad)`);
   ok(maxHw + Config.roadLines.surface.shoulder <= Config.roadLines.surface.maxHalf + Config.roadLines.surface.shoulder, `widest real half width ${maxHw.toFixed(2)} m <= maxHalf ${Config.roadLines.surface.maxHalf}`);
 } else console.log('SKIP real records (no width_hw.json)');
 

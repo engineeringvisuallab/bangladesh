@@ -79,6 +79,8 @@ export interface RoadSurfaceOptions {
   maxHalf: number;
   shoulderColour: [number, number, number];
   laneDash: { len: number; period: number };
+  /** M07 median of a divided highway (m): kerb strip along each carriageway edge (width, height) when the free median is at least `minForKerb` wide, concrete barrier (width, height) in the middle when it is at least `minForBarrier` wide. Visual only (no collider yet). */
+  median: { kerbW: number; kerbH: number; barrierW: number; barrierH: number; minForKerb: number; minForBarrier: number };
   bridge: BridgeOptions;
 }
 
@@ -497,14 +499,22 @@ export class RoadLines {
 
   private roadRibbon(segs: Seg[], ox: number, oz: number, S: number, heightAt: (x: number, z: number) => number, lod: number, extraLift: number): THREE.BufferGeometry | null {
     const SF = this.opt.surface;
-    const pos: number[] = [], col: number[] = [], idx: number[] = [];
+    const pos: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = [];
     const step = SF.step * Math.pow(2, Math.min(3, lod));
     const lift = SF.lift + extraLift;
     const quad = (a: number[], b: number[], c: number[], d: number[], k: [number, number, number]): void => { // a, b = start left / right; c, d = end left / right
       const i = pos.length / 3;
       pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
-      for (let n = 0; n < 4; n++) col.push(k[0], k[1], k[2]);
+      for (let n = 0; n < 4; n++) { col.push(k[0], k[1], k[2]); nor.push(0, 1, 0); }
       idx.push(i, i + 2, i + 1, i + 1, i + 2, i + 3);
+    };
+    /** A vertical face (4 corners in order round it), turned so that it faces along `nm`. */
+    const face = (p: number[][], k: [number, number, number], nm: number[]): void => {
+      const i = pos.length / 3;
+      for (const v of p) { pos.push(v[0], v[1], v[2]); col.push(k[0], k[1], k[2]); nor.push(nm[0], nm[1], nm[2]); }
+      const e1 = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], e2 = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
+      const c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      if (c[0] * nm[0] + c[1] * nm[1] + c[2] * nm[2] >= 0) idx.push(i, i + 1, i + 2, i, i + 2, i + 3); else idx.push(i, i + 2, i + 1, i, i + 3, i + 2);
     };
     for (const s of segs) {
       const L = this.lines[s.li];
@@ -557,6 +567,21 @@ export class RoadLines {
               if (W.lanes >= 4) { mark(o + 0.12, 0.1, SF.lineCentre, t, t1); mark(o - 0.12, 0.1, SF.lineCentre, t, t1); } else mark(o, 0.14, SF.lineCentre, t, t1);
             } else dash(o);
           }
+          if (W.divided && W.partner !== 0 && W.gap > 0) { // M07 median: kerb along this carriageway's inner edge, this line's half of the concrete barrier in the middle
+            const M = SF.median, sg = W.partner, free = W.gap - 2 * hw;
+            const box = (a: number, b: number, h: number, k: [number, number, number]): void => { // lateral range [a, b], h m high
+              const l0 = Math.min(a, b), l1 = Math.max(a, b), lc = (l0 + l1) / 2;
+              const y0 = heightAt(px + nx * lc, pz + nz * lc) + lift, y1 = heightAt(qx + nx * lc, qz + nz * lc) + lift;
+              const pt = (x: number, z: number, lat: number, y: number): number[] => P(x + nx * lat, z + nz * lat, y);
+              quad(pt(px, pz, l1, y0 + h), pt(px, pz, l0, y0 + h), pt(qx, qz, l1, y1 + h), pt(qx, qz, l0, y1 + h), k);
+              face([pt(px, pz, l1, y0), pt(qx, qz, l1, y1), pt(qx, qz, l1, y1 + h), pt(px, pz, l1, y0 + h)], k, [nx, 0, nz]);
+              face([pt(px, pz, l0, y0), pt(qx, qz, l0, y1), pt(qx, qz, l0, y1 + h), pt(px, pz, l0, y0 + h)], k, [-nx, 0, -nz]);
+            };
+            if (free >= M.minForBarrier) {
+              if (free >= M.minForKerb) box(sg * hw, sg * (hw + M.kerbW), M.kerbH, SF.concrete);
+              box(sg * (W.gap / 2 - M.barrierW / 2), sg * W.gap / 2, M.barrierH, SF.concrete);
+            }
+          }
           continue;
         }
         // a strip at lateral offset `o` (m, + = left) and width `w`, 2 cm above the asphalt
@@ -577,9 +602,7 @@ export class RoadLines {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const normals = new Float32Array(pos.length);
-    for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
-    g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setIndex(idx);
     return g;
   }

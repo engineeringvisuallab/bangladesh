@@ -12,5 +12,5 @@
  "rhdReference": {
   "type1": "3+3 divided, 2 x 11.0 m", "type2": "2+2 divided, 2 x 7.3 m", "type3": "2 lane 7.3 m", "type4": "2 lane 6.2 m", "type5": "2 lane 5.5 m", "type6": "1 lane 3.7 m", "pavedShoulder": 1.5
  },
- "flags": { "divided": 1, "osmLanes": 2, "gapClamped": 4, "lanesUncertain": 8 }
+ "flags": { "divided": 1, "osmLanes": 2, "gapClamped": 4, "lanesUncertain": 8, "partnerLeft": 16, "partnerRight": 32 }
 }

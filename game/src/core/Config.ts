@@ -193,6 +193,7 @@ export const Config = {
       maxHalf: 16,
       shoulderColour: [0.36, 0.36, 0.35] as [number, number, number],
       laneDash: { len: 3, period: 12 },
+      median: { kerbW: 0.25, kerbH: 0.12, barrierW: 0.5, barrierH: 0.85, minForKerb: 1.6, minForBarrier: 0.6 },
       bridge: { clearance: 5.5, maxGrade: 0.05, pad: 8, mergeGap: 40, minSpan: 12, thickness: 0.8, rail: 0.9, railW: 0.35, piece: 8, pierStep: 40, pierSize: 3, scanStep: 25 },
     },
   },

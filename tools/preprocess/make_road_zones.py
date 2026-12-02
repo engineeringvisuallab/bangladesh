@@ -35,7 +35,7 @@ def density(data_dir, meta):
     for k in idx['tiles']:
         d = json.load(open(os.path.join(data_dir, 'roads', f'r_{k}.json')))
         for L in d['lines']:
-            p = np.array(L['p'], np.int64)
+            p = np.array(L['p'], float)
             x = np.cumsum(p[0::2]).astype(float); z = np.cumsum(p[1::2]).astype(float)
             if len(x) < 2: continue
             mx = (x[1:] + x[:-1]) / 2; mz = (z[1:] + z[:-1]) / 2; w = np.hypot(np.diff(x), np.diff(z))

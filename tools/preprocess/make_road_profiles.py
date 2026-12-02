@@ -104,7 +104,7 @@ class Zones:
 def read_tile(path, hw, design):
     d = json.load(open(path)); out = []
     for k, L in enumerate(d['lines']):
-        p = np.array(L['p'], np.int64)
+        p = np.array(L['p'], float)
         xy = np.stack([np.cumsum(p[0::2]), np.cumsum(p[1::2])], 1).astype(float)
         out.append({'k': k, 'cls': design['osm'].get(hw[L['h']], 3), 'b': 1 if L.get('b') else 0, 'xy': xy})
     return out

@@ -35,7 +35,7 @@ def build(data_dir):
         for L in json.load(open(f))['lines']:
             g = grp[L['h']] if 0 <= L.get('h', -1) < len(grp) else -1
             if g < 0: continue   # footways, paths, steps ... say nothing about land use
-            p = np.array(L['p'], np.int64)
+            p = np.array(L['p'], float)
             x = np.cumsum(p[0::2]).astype(float); z = np.cumsum(p[1::2]).astype(float)
             if len(x) < 2: continue
             mx = (x[1:] + x[:-1]) / 2; mz = (z[1:] + z[:-1]) / 2; w = np.hypot(np.diff(x), np.diff(z))

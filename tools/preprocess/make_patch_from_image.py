@@ -48,7 +48,7 @@ def main(img, pid, A, B, data):
         for L in json.load(open(f))['lines']:
             hn = idx['highway'][L['h']] if 0 <= L.get('h', -1) < len(idx['highway']) else ''
             if hn in ('footway', 'path', 'steps', 'cycleway', 'pedestrian', 'bridleway'): continue
-            p = np.array(L['p'], np.int64); x = np.cumsum(p[0::2]).astype(float); z = np.cumsum(p[1::2]).astype(float)
+            p = np.array(L['p'], float); x = np.cumsum(p[0::2]).astype(float); z = np.cumsum(p[1::2]).astype(float)
             if x.max() < x0 or x.min() > x0 + cols * CELL or z.max() < z0 or z.min() > z0 + rows * CELL: continue
             hw = {'motorway': 9, 'trunk': 9, 'primary': 7, 'secondary': 6, 'tertiary': 5}.get(hn, 3.2)
             for i in range(len(x) - 1):

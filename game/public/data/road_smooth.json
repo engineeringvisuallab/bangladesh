@@ -1,0 +1,94 @@
+{
+ "v": 1,
+ "note": "RC-1 road smoothing table (ESTIMATES, design practice, NOT a survey). Read by tools/preprocess/make_road_smooth.py. Every bend of a road line is replaced by a circular arc (fillet) tangent to both straight pieces, as round as the two straight pieces and maxDev allow; the arc never moves the road more than maxDev (m) away from the old corner (the OSM line is itself only 2 m accurate). Junction points (a point where another road starts / ends / crosses) are NEVER moved, so side roads stay attached. r = design minimum radius (m), only used to REPORT arcs tighter than it. Per type: minTurn = smaller bends (deg) are left alone, sag = max distance (m) between an arc and its chord, maxStep = max heading change (deg) between two arc points, simplify = Douglas-Peucker thinning tolerance (m) after the arcs are made. Small roads get coarser arcs so the files stay small (country total about 1.7x the points of the raw lines).",
+ "default": {
+  "r": 30,
+  "maxDev": 3.0,
+  "minTurn": 10,
+  "sag": 0.4,
+  "maxStep": 25,
+  "simplify": 0.2
+ },
+ "types": {
+  "motorway": {
+   "r": 700,
+   "maxDev": 8.0,
+   "minTurn": 0.6,
+   "sag": 0.15,
+   "maxStep": 4,
+   "simplify": 0.08
+  },
+  "trunk": {
+   "r": 450,
+   "maxDev": 7.0,
+   "minTurn": 0.6,
+   "sag": 0.15,
+   "maxStep": 4,
+   "simplify": 0.08
+  },
+  "primary": {
+   "r": 300,
+   "maxDev": 6.0,
+   "minTurn": 0.6,
+   "sag": 0.15,
+   "maxStep": 5,
+   "simplify": 0.1
+  },
+  "secondary": {
+   "r": 180,
+   "maxDev": 5.0,
+   "minTurn": 1.5,
+   "sag": 0.2,
+   "maxStep": 8,
+   "simplify": 0.12
+  },
+  "tertiary": {
+   "r": 90,
+   "maxDev": 4.0,
+   "minTurn": 3,
+   "sag": 0.25,
+   "maxStep": 12,
+   "simplify": 0.15
+  },
+  "unclassified": {
+   "r": 45,
+   "maxDev": 3.5,
+   "minTurn": 8,
+   "sag": 0.4,
+   "maxStep": 25,
+   "simplify": 0.2
+  },
+  "residential": {
+   "r": 30,
+   "maxDev": 3.0,
+   "minTurn": 10,
+   "sag": 0.4,
+   "maxStep": 25,
+   "simplify": 0.2
+  },
+  "living_street": {
+   "r": 20,
+   "maxDev": 2.5,
+   "minTurn": 10,
+   "sag": 0.4,
+   "maxStep": 25,
+   "simplify": 0.2
+  },
+  "service": {
+   "r": 20,
+   "maxDev": 2.5,
+   "minTurn": 10,
+   "sag": 0.4,
+   "maxStep": 25,
+   "simplify": 0.2
+  },
+  "road": {
+   "r": 30,
+   "maxDev": 3.0,
+   "minTurn": 8,
+   "sag": 0.4,
+   "maxStep": 25,
+   "simplify": 0.2
+  }
+ }
+}

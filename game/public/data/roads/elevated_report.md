@@ -1,0 +1,141 @@
+# RC-3a elevated list (auto)
+
+structures 362, dropped as river bridge 619, as short 22662
+
+- expressway: 24 structures, 64.0 km
+- flyover: 42 structures, 50.9 km
+- viaduct: 296 structures, 225.1 km
+
+## by name (type, name, pieces, km)
+- expressway | Dhaka Elevated Expressway | 1 | 25.2 km
+- expressway | Mawa-Bhanga Expressway | 10 | 21.2 km
+- expressway | Bahaddarhat Elevatedway | 6 | 10.7 km
+- expressway | Dhaka-Mawa Expressway | 6 | 5.8 km
+- expressway | Dewanhat Elevatedway | 1 | 1.1 km
+- flyover | Mayor Mohammad Hanif Flyover | 3 | 10.9 km
+- flyover | Moghbazar-Mouchak Flyover | 2 | 6.1 km
+- flyover | Kalshi Flyover | 4 | 4.7 km
+- flyover | Konabari Flyover | 2 | 4.3 km
+- flyover | Bhulta Flyover | 4 | 4.2 km
+- flyover | Mirpur-Banani Flyover | 2 | 3.6 km
+- flyover | Mohakhali Flyover | 2 | 2.4 km
+- flyover | Khilgaon Flyover Loop | 2 | 2.0 km
+- flyover | Khilgaon Flyover | 3 | 2.0 km
+- flyover | Shahid Tajuddin Ahmad Avenue flyover | 1 | 1.4 km
+- flyover | Tejgaon Link Flyover | 2 | 1.4 km
+- flyover | Kuril Flyover | 3 | 1.3 km
+- flyover | Shahid Tajuddin Ahmad Avenue Flyover | 1 | 1.2 km
+- flyover | Kharajora Flyover | 2 | 1.1 km
+- flyover | Malibagh Mouchak Flyover | 1 | 0.8 km
+- flyover | Dewanhat Overpass | 2 | 0.7 km
+- flyover | Hatirjheel-Karwanbazar Flyover | 1 | 0.7 km
+- flyover | Shahid Ahsan Ullah Master Flyover | 1 | 0.6 km
+- flyover | Moghbazar Mouchak Flyover | 1 | 0.6 km
+- flyover | U-Loop | 1 | 0.5 km
+- flyover | Banasree-Hatirjheel U Loop | 2 | 0.4 km
+- viaduct | (no name) | 117 | 67.4 km
+- viaduct | siddie mey'r mhiuddin caudhurii phlaaiobhaar | 1 | 14.3 km
+- viaduct | Dhaka - Demra Highway | 1 | 10.5 km
+- viaduct | Agarpur Road Bridge | 1 | 8.2 km
+- viaduct | Dhaka-Chattogram Highway | 7 | 7.7 km
+- viaduct | Bogra City Bypass | 10 | 7.2 km
+- viaduct | Hoglabunia Matibhanga Road | 1 | 6.9 km
+- viaduct | Pangsha To Narua | 1 | 6.6 km
+- viaduct | BRT Line 3 | 3 | 4.1 km
+- viaduct | Ganadanagar to Biaghat Road | 1 | 3.6 km
+- viaduct | Lalon Shah Bridge | 2 | 3.6 km
+- viaduct | Purbachal Link Road | 8 | 3.3 km
+- viaduct | Bazukathi Middle Road | 1 | 3.1 km
+- viaduct | Payra Bridge | 2 | 2.9 km
+- viaduct | Babu Bazar Bridge(Buriganga 2nd Bridge) | 2 | 2.9 km
+- viaduct | Dhaka - Rajshahi Highway | 6 | 2.6 km
+- viaduct | Dhaka-Narayanganj Link Road | 6 | 2.4 km
+- viaduct | Khubjipur to Telkupi Road | 1 | 2.3 km
+- viaduct | Dhaka–Cumilla Highway | 7 | 2.0 km
+- viaduct | Hazi shariyatullah bridge | 2 | 2.0 km
+- viaduct | Dhaka - Tangail Highway | 4 | 2.0 km
+- viaduct | Dhaka - Rangpur Hwy | 4 | 2.0 km
+- viaduct | West Bilbilas Road | 1 | 2.0 km
+- viaduct | Karnaphuli Tunnel Road | 2 | 1.8 km
+- viaduct | naaojodd' phlaaiobhaar | 2 | 1.8 km
+- viaduct | Dhaka-Mymensingh | 3 | 1.8 km
+- viaduct | Kalna Bridge | 2 | 1.7 km
+- viaduct | Bekutia Bridge | 1 | 1.6 km
+- viaduct | Khan Jahan Ali Bridge (Rupsha Setu) | 1 | 1.4 km
+- viaduct | Shaheed Abdur Rab Serniabat Bridge | 1 | 1.4 km
+- viaduct | Mawa-Bhanga Expressway | 6 | 1.4 km
+- viaduct | Bogra - Rangpur Highway | 2 | 1.3 km
+- viaduct | New Airport Road | 2 | 1.3 km
+- viaduct | Dhaka - Khulna Highway | 1 | 1.3 km
+- viaduct | Khandarpar- Gobindapur | 1 | 1.2 km
+- viaduct | Mymenshingh ti sherpur hwy | 2 | 1.2 km
+- viaduct | bndr sNyog srrk | 1 | 1.2 km
+- viaduct | Dhaka - Aricha Highway | 2 | 1.1 km
+- viaduct | Dhaka-Mymensingh Highway | 1 | 1.1 km
+- viaduct | Mawlana Bhashani Bridge | 1 | 1.1 km
+- viaduct | Aminbazar Bridge | 4 | 1.0 km
+- viaduct | Gabkhan Bridge | 1 | 1.0 km
+- viaduct | Kanchpur Bridge | 1 | 0.9 km
+- viaduct | Tista Bridge | 1 | 0.9 km
+- viaduct | Kazir Bazar Bridge | 2 | 0.9 km
+- viaduct | Narua to Talukpara | 1 | 0.8 km
+- viaduct | aasmt aalii khaan setu | 1 | 0.8 km
+- viaduct | Kalibarirmor, T A Road | 1 | 0.8 km
+- viaduct | Colonia Rd | 1 | 0.8 km
+- viaduct | ddhaakaa - jaamaalpur mhaasdd'k | 1 | 0.8 km
+- viaduct | Balunodi Bridge | 1 | 0.8 km
+- viaduct | Palashbari - Hotath Para- Arjunpur Road | 1 | 0.7 km
+- viaduct | Shaheed Buddhijibi Bridge | 1 | 0.7 km
+- viaduct | Bayezid Link Road | 2 | 0.7 km
+- viaduct | July 36 Expressway | 2 | 0.7 km
+- viaduct | Matamuhuri Bridge | 2 | 0.7 km
+- viaduct | Chattogram-Coxs Bazar Highway | 2 | 0.7 km
+- viaduct | Dharla bridge | 1 | 0.7 km
+- viaduct | Dhaka-Mawa Expressway | 2 | 0.7 km
+- viaduct | Matarbari Deep Sea Port Road | 1 | 0.6 km
+- viaduct | Pragati Sarani | 1 | 0.6 km
+- viaduct | Doratana Bridge Pirojpur - Bagerhat Highway | 1 | 0.6 km
+- viaduct | Dhaka - Chattogram Highway | 1 | 0.6 km
+- viaduct | Debiganj Karatoa Bridge, Debiganj, Panchagarh | 1 | 0.6 km
+- viaduct | Noapara Bridge | 1 | 0.6 km
+- viaduct | Sheikh Hasina Bridge | 1 | 0.5 km
+- viaduct | Dhaka Trunk Road | 1 | 0.5 km
+- viaduct | Dewanganj Bridge | 1 | 0.5 km
+- viaduct | Bokshi Bari Road | 1 | 0.5 km
+- viaduct | Patuakhali Bridge | 1 | 0.5 km
+- viaduct | Dhaka-Sylhet Highway | 2 | 0.5 km
+- viaduct | Mahananda Bridge | 1 | 0.5 km
+- viaduct | Itakhola-Motkhola-Kotiadi Road | 1 | 0.5 km
+- viaduct | Jogonnathpur Bridge | 1 | 0.4 km
+- viaduct | Dhaka-Kuakata Highway | 1 | 0.4 km
+- viaduct | Friendship Bridge | 1 | 0.4 km
+- viaduct | Pal Bazar Bridge | 1 | 0.4 km
+- viaduct | Chadpur - Faridganj Road | 1 | 0.4 km
+- viaduct | Cumilla-Sylhet Highway | 1 | 0.3 km
+- viaduct | Rohanpur Bridge | 1 | 0.3 km
+- viaduct | Sumessuri Bridge | 1 | 0.3 km
+- viaduct | Sherpur Bridge | 1 | 0.3 km
+- viaduct | Beutha Bridge | 1 | 0.3 km
+- viaduct | Gouripur-Matlab Road | 1 | 0.3 km
+- viaduct | Dhaka - Pabna Hwy | 1 | 0.3 km
+- viaduct | Shikolbaha Bridge, Patiya | 1 | 0.3 km
+- viaduct | Khairabad Bridge | 1 | 0.3 km
+- viaduct | Mirzapur Shakhipur road | 1 | 0.3 km
+- viaduct | Mohonpur Bridge | 1 | 0.2 km
+- viaduct | Muradnagar-Homna Road | 1 | 0.2 km
+- viaduct | Salutikor Bridge | 1 | 0.2 km
+- viaduct | Thanchi Bridge | 1 | 0.2 km
+- viaduct | durgaaraampur obhaar brij | 1 | 0.2 km
+- viaduct | Zakiganj-Sylhet Rd | 1 | 0.2 km
+- viaduct | Sunamganj - Sylhet Highway | 1 | 0.2 km
+- viaduct | Paikpara Road | 1 | 0.2 km
+- viaduct | Lakhai morakori saril road | 1 | 0.2 km
+- viaduct | Kaikertek Road | 1 | 0.2 km
+- viaduct | Birulia Bridge | 1 | 0.2 km
+- viaduct | Khutakhali-Maheshkhali Road | 1 | 0.2 km
+- viaduct | Jamalpur-Melandah Rd | 1 | 0.2 km
+- viaduct | hat pangashi bridge | 1 | 0.2 km
+- viaduct | Tangail-Mymensingh Highway | 1 | 0.2 km
+- viaduct | shekh raasel setu | 1 | 0.2 km
+- viaduct | bilshaa brij | 1 | 0.2 km
+- viaduct | Barisal-Pirojpur Highway | 1 | 0.2 km

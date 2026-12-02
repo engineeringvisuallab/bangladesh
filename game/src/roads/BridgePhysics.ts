@@ -82,12 +82,13 @@ export class BridgePhysics {
       const quads = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]];
       for (const q of quads) idx.push(i + q[0], i + q[1], i + q[2], i + q[0], i + q[2], i + q[3]);
     };
-    const hw = br.hw, T = br.thick ?? B.thickness, rail = br.rail ?? B.rail, railW = br.railW ?? B.railW;
+    const hw = br.hw, T = br.thick ?? B.thickness, rail = br.rail ?? B.rail, railW = br.railW ?? B.railW, DD = Config.roadLines.elevated?.detail;
     for (let j = j0; j < j1; j++) {
       const a = br.pts[j], b = br.pts[j + 1];
       box(a.x, a.y, a.z, b.x, b.y, b.z, -hw, hw, -T, 0);
       if (!br.openR?.[j]) box(a.x, a.y, a.z, b.x, b.y, b.z, hw - railW, hw, 0, rail); // RC-3b: no parapet collider at a junction opening
       if (!br.openL?.[j]) box(a.x, a.y, a.z, b.x, b.y, b.z, -hw, -hw + railW, 0, rail);
+      if (br.elev && DD && !br.div && !br.openR?.[j] && !br.openL?.[j] && Math.round((br.cw > 0 ? br.cw : 2 * hw - 2) / DD.laneW) >= 4) box(a.x, a.y, a.z, b.x, b.y, b.z, -DD.medianW / 2, DD.medianW / 2, 0, DD.medianH); // RC-3c median barrier of a two-way 4+ lane deck
     }
     const body = this.physics.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(o.x - this.origin.origin.x, o.y, o.z - this.origin.origin.z));
     this.physics.world.createCollider(R.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx)).setFriction(1), body);

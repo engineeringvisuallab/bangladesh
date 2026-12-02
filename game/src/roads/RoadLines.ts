@@ -101,6 +101,7 @@ export interface RoadSurfaceOptions {
  * RC-3b ELEVATED STRUCTURES (Dhaka Elevated Expressway first). Deck heights / ramp grade / pier spacing are baked by tools/preprocess/make_elevated_deck.py from public/data/elevated_design.json (ESTIMATES, e:1);
  * these are the mesh / collider sizes (m) and the embankment rule of the game side.
  */
+export interface DeckDetailOptions { footH: number; wallTop: number; railUp: number; railTube: number; postW: number; laneW: number; medianW: number; medianH: number; jointStep: number; jointW: number; steel: [number, number, number]; joint: [number, number, number] }
 export interface ElevatedOptions {
   enabled: boolean;
   /** Deck points per bridge piece object (8 m apart): keeps the bounding boxes small so chunks and colliders skip far pieces. */
@@ -109,6 +110,8 @@ export interface ElevatedOptions {
   rail: number; railW: number;
   /** Junction openings (`openJunctions`): parapet left out where it stands on another deck with its top within `junctionDy` m, `junctionIn` m inside that deck's edge. */
   junctionDy: number; junctionIn: number;
+  /** RC-3c deck detail (ESTIMATES): New Jersey foot height, upper wall top width, steel handrail (above the wall, tube size), post width, lane width, median barrier of a two-way 4+ lane deck, expansion joint step / width, colours. */
+  detail?: DeckDetailOptions;
   /** Where the deck is less than `fillBelow` m over the natural ground (the two end ramps) the ground is built up as an embankment, crown `bedDrop` m under the deck top. */
   fillBelow: number; bedDrop: number;
   /** Column section (across, along the road), crosshead depth and along-road length (m). */
@@ -239,6 +242,59 @@ export class RoadLines {
     this.openJunctions(O.junctionDy, O.junctionIn);
     this.elevatedBuilt = this.bridges.length;
     this.version++;
+  }
+
+  /**
+   * RC-3c DECK DETAIL of one 8 m piece segment j of an elevated deck (s0 = distance along the deck at its start, plen = its length):
+   * New Jersey parapet (wide foot + narrow upper wall) with a steel handrail on posts, lane divider dashes per lane (3.65 m lanes), edge lines, the centre line of a two-way
+   * deck (double when it has >= 4 lanes, then also a concrete median barrier), and a dark expansion joint across the deck every `jointStep` m. At a junction opening
+   * the parapet, handrail and median barrier are left out. ESTIMATES (e:1), sizes in Config.roadLines.elevated.detail.
+   */
+  private deckDetail(
+    br: Bridge, j: number, s0: number, plen: number,
+    box: (ax: number, az: number, bx: number, bz: number, l0: number, l1: number, y0a: number, y1a: number, y0b: number, y1b: number, sideK: [number, number, number], topK: [number, number, number]) => void,
+    lineQuad: (ax: number, ay: number, az: number, bx: number, by: number, bz: number, o: number, w: number, k: [number, number, number]) => void,
+    D: DeckDetailOptions,
+  ): void {
+    const SF = this.opt.surface, a = br.pts[j], b = br.pts[j + 1], hw = br.hw, rail = br.rail ?? 1.1, railW = br.railW ?? 0.45;
+    const at = (t: number): { x: number; y: number; z: number } => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+    const openR = !!br.openR?.[j], openL = !!br.openL?.[j];
+    for (const side of [1, -1]) {
+      if (side === 1 ? openR : openL) continue;
+      const out = side * hw, inn = side * (hw - railW), top = side * (hw - D.wallTop); // l ranges are [min, max]
+      box(a.x, a.z, b.x, b.z, Math.min(out, inn), Math.max(out, inn), a.y, a.y + D.footH, b.y, b.y + D.footH, SF.concrete, SF.concrete); // sloped foot (as a step)
+      box(a.x, a.z, b.x, b.z, Math.min(out, top), Math.max(out, top), a.y + D.footH, a.y + rail, b.y + D.footH, b.y + rail, SF.concrete, SF.concrete); // upper wall
+      const mid = side * (hw - D.wallTop / 2), h0 = rail + D.railUp - D.railTube, h1 = rail + D.railUp;
+      box(a.x, a.z, b.x, b.z, mid - D.railTube / 2, mid + D.railTube / 2, a.y + h0, a.y + h1, b.y + h0, b.y + h1, D.steel, D.steel); // steel handrail
+      const p0 = at(0), p1 = at(Math.min(1, D.postW / Math.max(plen, 0.01)));
+      box(p0.x, p0.z, p1.x, p1.z, mid - D.postW / 2, mid + D.postW / 2, p0.y + rail, p0.y + h0, p1.y + rail, p1.y + h0, D.steel, D.steel); // one post per piece (8 m)
+    }
+    const W = SF.laneDash, lanesAll = Math.max(1, Math.round((br.cw > 0 ? br.cw : 2 * hw - 2) / D.laneW)), cw = br.cw > 0 ? br.cw : 2 * (hw - 0.9);
+    const edge = cw / 2 - 0.2;
+    lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, edge, 0.15, SF.lineEdge);
+    lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, -edge, 0.15, SF.lineEdge);
+    const dash = (o: number): void => { // dashes where (distance along mod period) < len
+      for (let k = Math.floor(s0 / W.period) * W.period; k < s0 + plen; k += W.period) {
+        const t0 = Math.max(0, (k - s0) / plen), t1 = Math.min(1, (k + W.len - s0) / plen);
+        if (t1 <= t0) continue;
+        const p = at(t0), q = at(t1);
+        lineQuad(p.x, p.y, p.z, q.x, q.y, q.z, o, 0.12, SF.lineEdge);
+      }
+    };
+    const lw = cw / lanesAll;
+    if (br.div) { for (let k = 1; k < lanesAll; k++) dash(-cw / 2 + k * lw); } // one-way carriageway: dividers between its lanes
+    else {
+      const per = Math.max(1, Math.floor(lanesAll / 2)), lw2 = cw / 2 / per;
+      for (let k = 1; k < per; k++) { dash(k * lw2); dash(-k * lw2); }
+      const wide = lanesAll >= 4;
+      if (wide) { lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, 0.22, 0.1, SF.lineCentre); lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, -0.22, 0.1, SF.lineCentre); } else lineQuad(a.x, a.y, a.z, b.x, b.y, b.z, 0, 0.14, SF.lineCentre);
+      if (wide && !openR && !openL) box(a.x, a.z, b.x, b.z, -D.medianW / 2, D.medianW / 2, a.y, a.y + D.medianH, b.y, b.y + D.medianH, SF.concrete, SF.concrete); // median barrier of a 4+ lane two-way deck
+    }
+    const jn = Math.ceil(s0 / D.jointStep) * D.jointStep; // expansion joint across the deck
+    if (jn < s0 + plen) {
+      const t0 = (jn - s0) / plen, t1 = Math.min(1, t0 + D.jointW / Math.max(plen, 0.01)), p = at(t0), q = at(t1), half = hw - railW;
+      for (let o = -half; o < half - 0.01; o += 1) lineQuad(p.x, p.y + 0.005, p.z, q.x, q.y + 0.005, q.z, Math.min(o + 0.5, half - 0.5), 1.0, D.joint);
+    }
   }
 
   /**
@@ -798,15 +854,22 @@ export class RoadLines {
       const p = (x: number, y: number, z: number, l: number): number[] => [x + rx * l - ox, y + 0.025, z + rz * l - oz];
       face([p(ax, ay, az, o - w / 2), p(ax, ay, az, o + w / 2), p(bx, by, bz, o + w / 2), p(bx, by, bz, o - w / 2)], k, [(ax + bx) / 2 - ox, Math.min(ay, by) - 5, (az + bz) / 2 - oz]);
     };
+    const DD = this.opt.elevated?.detail;
     for (const br of this.bridges) {
       if (br.maxX < ox || br.minX > ox + S || br.maxZ < oz || br.minZ > oz + S) continue;
       const hw = br.hw, T = br.thick ?? B.thickness, rail = br.rail ?? B.rail, railW = br.railW ?? B.railW;
+      let along = br.d0;
       for (let j = 0; j + 1 < br.pts.length; j++) {
         const a = br.pts[j], b = br.pts[j + 1];
-        if (a.x < ox || a.x >= ox + S || a.z < oz || a.z >= oz + S) continue; // the chunk that holds the piece start draws it
         const plen = Math.hypot(b.x - a.x, b.z - a.z);
+        const s0 = along; along += plen;
+        if (a.x < ox || a.x >= ox + S || a.z < oz || a.z >= oz + S) continue; // the chunk that holds the piece start draws it
         box(a.x, a.z, b.x, b.z, -hw, hw, a.y - T, a.y, b.y - T, b.y, SF.concrete, SF.asphalt); // deck slab, asphalt on top
-        if (!br.openR?.[j]) box(a.x, a.z, b.x, b.z, hw - railW, hw, a.y, a.y + rail, b.y, b.y + rail, SF.concrete, SF.concrete); // railings (elevated deck: concrete parapet; left out at a junction opening)
+        if (br.elev && DD) { // RC-3c: elevated deck detail (New Jersey parapet + steel handrail, lane dashes, median barrier, expansion joints)
+          this.deckDetail(br, j, s0, plen, box, lineQuad, DD);
+          continue;
+        }
+        if (!br.openR?.[j]) box(a.x, a.z, b.x, b.z, hw - railW, hw, a.y, a.y + rail, b.y, b.y + rail, SF.concrete, SF.concrete); // railings (left out at a junction opening)
         if (!br.openL?.[j]) box(a.x, a.z, b.x, b.z, -hw, -hw + railW, a.y, a.y + rail, b.y, b.y + rail, SF.concrete, SF.concrete);
         if (br.cw > 0 || hw >= SF.linesFrom) {
           const edge = br.cw > 0 ? br.cw / 2 - 0.2 : hw - 0.9; // W1: edge lines on the carriageway edge, no centre line between the carriageways of a divided road

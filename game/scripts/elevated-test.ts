@@ -163,6 +163,17 @@ if (pos) {
   for (let i = 0; i < pos.count; i++) { maxY = Math.max(maxY, pos.getY(i)); minY = Math.min(minY, pos.getY(i)); }
   ok(maxY >= d0.ys[midI] + E.rail - 3 && minY < d0.ys[midI] - D.thick, `mesh reaches the parapet top and runs down to the columns (y ${minY.toFixed(1)} .. ${maxY.toFixed(1)}, deck ${d0.ys[midI].toFixed(1)})`);
 }
+// ---- RC-3c deck detail: New Jersey parapet + steel handrail, lane dashes, expansion joints
+{
+  const DT = E.detail!;
+  const colAttr = r.bridge?.getAttribute('color');
+  const has = (k: [number, number, number]): number => { let n = 0; if (colAttr) for (let i = 0; i < colAttr.count; i++) if (Math.abs(colAttr.getX(i) - k[0]) < 1e-3 && Math.abs(colAttr.getY(i) - k[1]) < 1e-3 && Math.abs(colAttr.getZ(i) - k[2]) < 1e-3) n++; return n; };
+  ok(has(DT.steel) > 0, `steel handrail on the deck (${has(DT.steel)} vertices)`);
+  ok(has(DT.joint) > 0, `expansion joints across the deck every ${DT.jointStep} m (${has(DT.joint)} vertices)`);
+  ok(has(Config.roadLines.surface.lineEdge) > 0, `edge lines + lane dashes on the deck (${has(Config.roadLines.surface.lineEdge)} vertices)`);
+  let topY = -Infinity; if (pos) for (let i = 0; i < pos.count; i++) topY = Math.max(topY, pos.getY(i));
+  ok(topY > d0.ys[midI] + E.rail + DT.railUp - 3, `handrail top over the parapet (highest ${topY.toFixed(1)} m, deck ${d0.ys[midI].toFixed(1)} + parapet ${E.rail} + rail ${DT.railUp})`);
+}
 ok(!r.road || r.road.getAttribute('position').count >= 0, 'ground ribbon built for the other roads only (the deck lines are skipped)');
 
 // ---- colliders

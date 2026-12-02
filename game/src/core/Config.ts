@@ -202,7 +202,11 @@ export const Config = {
      */
     elevated: { enabled: true, segPts: 48, rail: 1.1, railW: 0.45, fillBelow: 2.5, bedDrop: 0.3, column: [1.6, 2.0] as [number, number], headDepth: 1.2, headAlong: 2.0, colliderDown: 14,
       /** Junction openings: a parapet is left out where it stands on (or next to) another deck whose top is within junctionDy m: inside that deck's edge by junctionIn m (negative = up to that far outside the edge, so the narrow gore where a ramp leaves the main deck is open too). */
-      junctionDy: 0.8, junctionIn: -0.4 },
+      junctionDy: 0.8, junctionIn: -0.4,
+      /** RC-3c deck detail (ESTIMATES, e:1): New Jersey parapet = foot `footH` m high (full parapet width) + upper wall `wallTop` m wide; steel handrail `railUp` m over the wall top
+       *  (tube `railTube` m) on one post per 8 m piece; lanes 3.65 m; two-way 4+ lane deck: concrete median barrier; expansion joint every `jointStep` m (`jointW` m wide). */
+      detail: { footH: 0.35, wallTop: 0.22, railUp: 0.3, railTube: 0.08, postW: 0.1, laneW: 3.65, medianW: 0.5, medianH: 0.85, jointStep: 30, jointW: 0.3,
+        steel: [0.56, 0.58, 0.6] as [number, number, number], joint: [0.12, 0.12, 0.13] as [number, number, number] } },
   },
   /**
    * ROAD BED, WHOLE COUNTRY (Step RD-2, world/RoadBed.ts): the terrain is raised (embankment) or lowered (cutting) along every real road, to the crown height of the road profile

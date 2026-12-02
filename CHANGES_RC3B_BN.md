@@ -230,3 +230,35 @@ Joma pier 5904. File 663 KB (age 243 KB).
 2. Tejgaon x 89535 z -101006: Tejgaon Link Flyover theke ramp.
 3. Moghbazar x 91150 z -98910: branch e uthte / namte parapet atkay?
 4. F12 Console error, FPS.
+
+---
+
+# RC-3c - deck er lane / median / railing detail (v0.52)
+
+## User er kotha
+"step 4 koro" -> RC-3c.
+
+## Ki holo (shudhu elevated deck e; nodir bridge ager moto)
+| Ki | Kemon (e:1, `Config.roadLines.elevated.detail`) |
+|---|---|
+| Parapet | New Jersey dhoron: niche 0.35 m uchu chora pa (0.45 m), upore 0.22 m chora deyal, mot 1.1 m |
+| Handrail | deyal er 0.3 m upore steel pipe (0.08 m), prottek 8 m e ekta post |
+| Lane | 3.65 m lane; one-way deck e lane er majhe dash (3 m dag, 12 m por por); dui pashe edge line |
+| Two-way deck | 2-3 lane: ek centre line; 4+ lane: double centre line + concrete median barrier 0.5 x 0.85 m (mesh + collider). Ajker data te 4+ lane two-way deck nai, tai barrier ekhono kothao uthe na |
+| Expansion joint | prottek 30 m e deck er upor diye 0.3 m kalo dag |
+| Junction | parapet, handrail, median barrier junction opening e bad (v0.51 er moto) |
+Collider: parapet ager moto box (1.1 m), handrail er collider nai.
+
+## Test (sotti kotha)
+- `test:elevated` ALL OK, notun: deck mesh e steel handrail, expansion joint, lane / edge line ache; handrail er top parapet er upore.
+- `typecheck`, `build`, `test:bed`, `test:width` OK; `test:stream` ager 5 ta purono FAIL.
+- **Browser e dekha hoyni.**
+
+## Limit
+- Deck mesh er vertex ~3.6 gun (Dhaka mid chunk 10.8k -> 39k). Dhaka te FPS dekho; beshi kom hole handrail / post bad deya jay (`detail`).
+- Gore e chevron / nose marking nai. Expansion joint shudhu rong (uchu-nichu na). Streetlight / sign nai.
+
+## Dekho (browser e)
+1. Dhaka Elevated (x 89729 z -102600) e gari theke namo (F): parapet er shape, handrail, lane dash, kalo joint.
+2. Ekta flyover (Mohakhali) ar viaduct (Bogra City Bypass): two-way deck e centre line.
+3. F12 Console, FPS (Dhaka).
